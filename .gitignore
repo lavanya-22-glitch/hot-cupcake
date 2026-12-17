@@ -1,0 +1,4 @@
+proxy/.swiggy_token.json
+*.token.json
+__pycache__/
+.claude/

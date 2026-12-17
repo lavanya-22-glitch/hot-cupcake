@@ -1,0 +1,28 @@
+/* Design tokens. Change the brand here; components only use these variables. */
+:root {
+  --brand: #e8590c;
+  --brand-strong: #b8420a;
+  --brand-soft: #fff0e6;
+  --brand-grad: linear-gradient(135deg, #b8420a, #e8590c 60%, #ff8a3d);
+  --brand-shadow: rgb(232 89 12 / .3);
+  --accent: #f2b705;
+  --accent-soft: #fff7d6;
+  --danger: #dc2626;
+  --danger-soft: #fee2e2;
+  --ok: #16a34a;
+  --ok-soft: #dcfce7;
+
+  --ink: #1c1917;
+  --ink-2: #57534e;
+  --ink-3: #a8a29e;
+  --line: #eeeae7;
+  --surface: #ffffff;
+  --surface-2: #ffffff;
+  --page: #f4f2f0;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 16px rgb(0 0 0 / 0.07);
+  --font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --nav-h: 64px;
+}

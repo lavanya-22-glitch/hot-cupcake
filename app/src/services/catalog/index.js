@@ -1,0 +1,33 @@
+// Picks the catalog provider from config. If the live provider fails (proxy
+// not running, signed out, Swiggy error) or returns nothing, it falls back to
+// sample data and says so on the Profile screen, so a demo never breaks.
+import { APP_CONFIG } from '../../config.js';
+import { createMockProvider } from './mockProvider.js';
+import { createMcpProvider } from './mcpProvider.js';
+
+export function createCatalog() {
+  const mock = createMockProvider();
+  if (APP_CONFIG.catalogProvider !== 'mcp') return mock;
+
+  const live = createMcpProvider(APP_CONFIG.mcp);
+  const catalog = { id: 'mcp', label: live.label, lastError: null };
+
+  const withFallback = (fn, isEmpty) => async (...args) => {
+    try {
+      const value = await live[fn](...args);
+      if (isEmpty(value)) throw new Error('no live results');
+      catalog.label = live.label;
+      return value;
+    } catch (err) {
+      console.warn(`[catalog] Swiggy MCP ${fn} failed, using sample data:`, err.message);
+      catalog.label = 'Sample data (Swiggy MCP unreachable; is the proxy running?)';
+      catalog.lastError = err.message;
+      return mock[fn](...args);
+    }
+  };
+
+  catalog.listRestaurants = withFallback('listRestaurants', (v) => !v?.length && false);
+  catalog.getRestaurant = withFallback('getRestaurant', (v) => !v);
+  catalog.listTopUpItems = withFallback('listTopUpItems', (v) => !v?.length);
+  return catalog;
+}
