@@ -1,7 +1,8 @@
-// Cart: line items, protein total, delivery choice (standard vs hostel batch
+// Cart: line items, what the top-up adds to the plate, delivery choice (standard vs hostel batch
 // slot), curfew check, and order placement.
 import { h, rupees } from '../dom.js';
 import { topBar, emptyState, section, vegMark } from '../components.js';
+import { groupsOf, GROUPS } from '../../domain/plate.js';
 import { actions } from '../../state.js';
 import { minutesOfDay, MEAL_LABELS, formatClock } from '../../domain/time.js';
 import {
@@ -16,13 +17,16 @@ export function renderCart(ctx) {
   const { cart, slotJoins } = ctx.state;
   if (!cart.items.length) {
     return h('div', { class: 'screen' }, topBar({ title: 'Cart' }),
-      emptyState('Your cart is empty', 'Add a protein top-up for your next mess meal, or browse restaurants.',
+      emptyState('Your cart is empty', 'Add a top-up for your next mess meal, or browse restaurants.',
         { route: 'topup', label: 'Plan a top-up' }));
   }
 
   const nowMin = minutesOfDay(ctx.now);
   const subtotal = cart.items.reduce((s, l) => s + l.price * l.qty, 0);
   const protein = cart.items.reduce((s, l) => s + (l.protein ?? 0) * l.qty, 0);
+  const adds = groupsOf(cart.items);
+  const addsText = [protein >= 6 ? `~${protein}g protein` : null,
+    ...Object.keys(adds).filter((id) => id !== 'protein' && GROUPS[id]).map((id) => GROUPS[id].label.toLowerCase())].filter(Boolean);
   const eta = cart.eta ?? 30;
 
   const slot = nextOpenSlot(ctx.hostel, nowMin);
@@ -45,6 +49,7 @@ export function renderCart(ctx) {
       items: cart.items,
       total: subtotal + fee,
       protein,
+      forMeal: cart.forMeal ?? null,
       delivery,
       slotId: delivery === 'batch' ? slot.id : null,
       placedAt: ctx.now.toISOString(),
@@ -65,7 +70,7 @@ export function renderCart(ctx) {
           h('button', { onclick: () => actions.changeQty(l.id, 1), 'aria-label': `Add one ${l.name}` }, '+')),
         h('div', { class: 'cart-line-price' }, rupees(l.price * l.qty))))),
 
-    protein ? h('div', { class: 'protein-total' }, `This order adds about ${protein}g protein`) : null,
+    addsText.length ? h('div', { class: 'protein-total' }, `Adds to ${cart.forMeal ? `today's ${MEAL_LABELS[cart.forMeal].toLowerCase()}` : 'your plate'}: ${addsText.join(' · ')}`) : null,
 
     section('Delivery',
       option('batch', slot ? `Hostel drop · ${MEAL_LABELS[slot.meal]}` : 'Hostel drop',

@@ -9,8 +9,15 @@ export const APP_CONFIG = {
     endpoint: 'http://localhost:8787/mcp/food',
     // Campus location used for live search. Set this to your college's gate.
     location: { lat: 12.9716, lng: 77.5946 },
-    // Dish searches that feed the live Protein Top-Up list.
+    // Dish searches that feed the live Mess Top-Up list, per plate group.
     // Kept short: each query is one Swiggy call (cached 10 min by the proxy).
-    topUpQueries: ['boiled egg', 'egg bhurji', 'paneer bhurji', 'paneer tikka', 'chicken tikka', 'sprouts'],
+    topUpQueries: {
+      // 8 searches in all; Swiggy rate-limits bursts, so add with care.
+      protein: ['boiled egg', 'paneer tikka', 'sprouts'],
+      fruit: ['fruit bowl', 'fresh juice'],
+      veg: ['veg soup'],
+      dairy: ['lassi'],
+      nuts: ['dry fruits'],
+    },
   },
 };

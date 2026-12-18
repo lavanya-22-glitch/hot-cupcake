@@ -1,14 +1,14 @@
 // App bootstrap: wires store, clock, catalog, router and the nudge scheduler,
 // and re-renders the current screen whenever any of them change.
-import { store } from './state.js';
+import { store, actions } from './state.js';
 import { now, onClockChange } from './core/clock.js';
 import { parseRoute, onRouteChange, navigate } from './core/router.js';
 import { createCatalog } from './services/catalog/index.js';
 import { createNotifier } from './services/notifier.js';
 import { renderHostel } from './ui/screens/hostel.js';
-import { analyseMeal } from './domain/proteinGap.js';
+import { analyseDay, orderedToday } from './domain/plate.js';
 import { planNudges } from './domain/nudges.js';
-import { dayKey, MEALS } from './domain/time.js';
+import { dayKey } from './domain/time.js';
 import { h, rupees } from './ui/dom.js';
 import { bottomNav } from './ui/components.js';
 import { renderHome } from './ui/screens/home.js';
@@ -35,16 +35,16 @@ let query = '';
 function today(state, date) {
   const key = dayKey(date);
   const menuDay = state.messMenu.week[key] ?? {};
-  const analyses = Object.fromEntries(MEALS.map((m) =>
-    [m, analyseMeal(m, menuDay[m] ?? [], state.profile.dailyProteinTarget)]));
-  return { dayKey: key, menuDay, analyses };
+  const ordered = orderedToday(state.orders, date);
+  const plate = analyseDay(menuDay, state.profile, ordered);
+  return { dayKey: key, menuDay, ordered, analyses: plate.meals, plate: plate.day };
 }
 
 function todaysNudges(state = store.get(), date = now()) {
   const t = today(state, date);
   return planNudges({
     dateKey: date.toDateString(), day: t.dayKey, hostel: state.profile.hostel,
-    menuDay: t.menuDay, profile: state.profile, topUpItems: cache.topUpItems ?? [],
+    menuDay: t.menuDay, profile: state.profile, topUpItems: cache.topUpItems ?? [], ordered: t.ordered,
   });
 }
 
@@ -53,7 +53,9 @@ function showToast(nudge) {
     h('div', { class: 'toast-app' }, 'Thaali · now'),
     h('strong', {}, nudge.title),
     h('p', {}, nudge.body),
-    nudge.action ? h('button', { class: 'btn small primary', onclick: () => { toast.remove(); navigate(nudge.action.route); } }, nudge.action.label) : null);
+    h('div', { class: 'row-gap' },
+      nudge.action ? h('button', { class: 'btn small primary', onclick: () => { toast.remove(); navigate(nudge.action.route); } }, nudge.action.label) : null,
+      nudge.decline ? h('button', { class: 'btn small ghost', onclick: () => { toast.remove(); actions.answerTopUp(nudge.decline.group, false); } }, nudge.decline.label) : null));
   toastHost.append(toast);
   setTimeout(() => toast.classList.add('leaving'), 9000);
   setTimeout(() => toast.remove(), 9600);

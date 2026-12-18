@@ -1,6 +1,7 @@
 // Orders with a simulated status timeline driven by the (demo) clock.
 import { h, rupees } from '../dom.js';
 import { topBar, emptyState, section } from '../components.js';
+import { groupsOf, GROUPS } from '../../domain/plate.js';
 import { formatClock, minutesOfDay } from '../../domain/time.js';
 
 const STEPS = ['Placed', 'Preparing', 'Picked up', 'Delivered'];
@@ -34,7 +35,7 @@ export function renderOrders(ctx) {
         h('ol', { class: 'timeline' }, STEPS.map((s, i) => h('li', { class: i <= step ? 'done' : '' }, s))),
         h('div', { class: 'order-foot' },
           h('span', {}, step === 3 ? 'Delivered' : `Arriving ${formatClock(o.arrivesAt)}`),
-          o.protein ? h('span', {}, `+${o.protein}g protein`) : null,
+          h('span', {}, Object.keys(groupsOf(o.items)).map((id) => GROUPS[id]?.icon ?? '').join(' ')),
           h('span', {}, rupees(o.total)))));
     }));
 }

@@ -24,9 +24,11 @@ export const INITIAL_STATE = {
     leadMinutes: 90,
     dislikes: ['Tinda', 'Lauki', 'Cabbage'],
     notifications: { topup: true, curfew: true },
+    // Learned from answers to top-up questions: { fruit: { yes: 2, no: 1 }, ... }
+    topupHistory: {},
   },
   messMenu: { week: sample, source: 'sample', updatedAt: null },
-  cart: { restaurantId: null, restaurantName: '', items: [], delivery: 'standard' },
+  cart: { restaurantId: null, restaurantName: '', items: [], delivery: 'standard', forMeal: null },
   orders: [],
   inbox: [],
   firedNudges: {},
@@ -55,7 +57,7 @@ export const actions = {
       s.cart.eta = restaurant.eta;
       const line = s.cart.items.find((l) => l.id === item.id);
       if (line) line.qty += 1;
-      else s.cart.items.push({ id: item.id, name: item.name, price: item.price, protein: item.protein ?? 0, veg: item.veg, qty: 1 });
+      else s.cart.items.push({ id: item.id, name: item.name, price: item.price, protein: item.protein ?? 0, groups: item.groups ?? {}, veg: item.veg, qty: 1 });
     });
   },
   changeQty(itemId, delta) {
@@ -66,6 +68,21 @@ export const actions = {
       s.cart.items = s.cart.items.filter((l) => l.qty > 0);
       if (!s.cart.items.length) s.cart = { ...INITIAL_STATE.cart };
     });
+  },
+  // The top-up in the cart is for this mess meal today (counts toward its plate).
+  setCartMeal(meal) {
+    store.update((s) => { s.cart.forMeal = meal; });
+  },
+  // A yes / not-today answer to "Want a fruit top-up?". Feeds the ranking.
+  answerTopUp(group, yes) {
+    store.update((s) => {
+      const h = (s.profile.topupHistory ??= {});
+      const g = (h[group] ??= { yes: 0, no: 0 });
+      g[yes ? 'yes' : 'no'] += 1;
+    });
+  },
+  forgetTopUpHistory() {
+    store.update((s) => { s.profile.topupHistory = {}; });
   },
   setDelivery(mode) {
     store.update((s) => { s.cart.delivery = mode; });

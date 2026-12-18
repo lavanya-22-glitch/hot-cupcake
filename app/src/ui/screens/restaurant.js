@@ -1,4 +1,4 @@
-// Restaurant page: hero info card, Protein Top-Ups first, then the menu.
+// Restaurant page: hero info card, Mess Top-Ups first, then the menu.
 import { h } from '../dom.js';
 import { menuItemRow, ratingPill } from '../components.js';
 import { actions } from '../../state.js';
@@ -42,7 +42,7 @@ export function renderRestaurant(ctx) {
         : ctx.hostel.curfew ? h('div', { class: 'rhero-ok' }, `✓ Arrives before your ${formatClock(ctx.hostel.curfew)} curfew`) : null),
 
     topups.length ? h('section', { class: 'menu-section topup-section' },
-      h('h2', { class: 'menu-heading' }, `Protein Top-Ups (${topups.length})`),
+      h('h2', { class: 'menu-heading' }, `Mess Top-Ups (${topups.length})`),
       h('p', { class: 'hint' }, 'Small portions that ride the hostel drop to your mess meal.'),
       topups.map(row)) : null,
     h('section', { class: 'menu-section' },

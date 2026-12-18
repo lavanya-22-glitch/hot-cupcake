@@ -1,6 +1,10 @@
 // Catalog provider backed by local sample data, with a little latency so the
 // UI's loading states get exercised.
-import { RESTAURANTS } from '../../data/mockCatalog.js';
+import { RESTAURANTS as RAW } from '../../data/mockCatalog.js';
+import { dishTopUpGroups } from '../../domain/dishProtein.js';
+
+// Same plate-group tags the live provider adds.
+const RESTAURANTS = RAW.map((r) => ({ ...r, menu: r.menu.map((i) => ({ ...i, groups: i.groups ?? dishTopUpGroups(i.name) })) }));
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 

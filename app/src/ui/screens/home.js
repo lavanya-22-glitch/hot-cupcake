@@ -1,10 +1,11 @@
 // Home: hostel address header, feature banners, craving carousel, filter
 // chips and the restaurant feed with curfew-aware labels.
 import { h } from '../dom.js';
-import { restaurantCard, proteinMeter, levelChip, skeletonCards } from '../components.js';
+import { restaurantCard, plateRow, levelChip, skeletonCards } from '../components.js';
 import { MEAL_LABELS, minutesOfDay, toMinutes, formatClock } from '../../domain/time.js';
 import { canBeatCurfew, curfewDeadline, nextOpenSlot, batchFeePerOrder } from '../../domain/delivery.js';
 import { messScore, isWeakMess } from '../../domain/proteinGap.js';
+import { gapTitle, GROUPS } from '../../domain/plate.js';
 import { navigate } from '../../core/router.js';
 
 const CRAVINGS = [
@@ -15,7 +16,9 @@ const CRAVINGS = [
   { label: 'Rolls', q: 'roll', emoji: '🌯', hue: 330 },
   { label: 'Dosa', q: 'dosa', emoji: '🥞', hue: 55 },
   { label: 'Pizza', q: 'pizza', emoji: '🍕', hue: 5 },
-  { label: 'Shakes', q: 'shake', emoji: '🥤', hue: 200 },
+  { label: 'Fruit', q: 'fruit bowl', emoji: '🍎', hue: 0 },
+  { label: 'Juice', q: 'fresh juice', emoji: '🧃', hue: 35 },
+  { label: 'Lassi', q: 'lassi', emoji: '🥛', hue: 200 },
   { label: 'Maggi', q: 'maggi', emoji: '🍜', hue: 280 },
 ];
 
@@ -37,7 +40,7 @@ export function renderHome(ctx) {
     .find(([, time]) => toMinutes(time) > nowMin);
   const nextMeal = upcoming?.[0] ?? null;
   const analysis = nextMeal ? today.analyses[nextMeal] : null;
-  const dinnerScore = messScore(today.analyses.dinner, state.profile.dislikes);
+  const dinnerScore = messScore(today.analyses.dinner.protein, state.profile.dislikes);
   const lastOrder = hostel.curfew ? curfewDeadline(hostel.curfew, 35) : null;
   const slot = nextOpenSlot(hostel, nowMin);
 
@@ -68,13 +71,13 @@ export function renderHome(ctx) {
     h('div', { class: 'banners', role: 'list' },
       analysis && analysis.level !== 'none'
         ? banner('topup', `Mess Top-Up · ${MEAL_LABELS[nextMeal]}`,
-          analysis.level === 'ok' ? `${MEAL_LABELS[nextMeal]} covers your protein today` : `${MEAL_LABELS[nextMeal]} is ~${analysis.gap}g short on protein`,
+          analysis.ask ? gapTitle(MEAL_LABELS[nextMeal], analysis.ask, analysis) : `${MEAL_LABELS[nextMeal]} looks balanced today`,
           analysis.items.slice(0, 3).join(' · '),
-          analysis.level === 'ok' ? 'See week' : 'Add protein', `topup/${analysis.level === 'ok' ? '' : nextMeal}`,
-          h('div', { class: 'banner-meter' }, proteinMeter(analysis.grams, analysis.target), levelChip(analysis.level, analysis.gap)))
+          analysis.ask ? `Add ${GROUPS[analysis.ask.group].label.toLowerCase()}` : 'See week', `topup/${analysis.ask ? nextMeal : ''}`,
+          h('div', { class: 'banner-meter' }, plateRow(analysis.own, { compact: true }), levelChip(analysis.level, analysis.ask)))
         : !nextMeal && Object.values(state.messMenu.week).some((d) => Object.values(d).some((m) => m.length))
-          ? banner('topup', 'Mess Top-Up', 'Today\'s mess is done', 'See the week and plan tomorrow\'s protein top-ups.', 'See week', 'topup')
-          : banner('topup', 'Mess Top-Up', 'Add your mess menu', 'We\'ll flag meals that are light on protein.', 'Add menu', 'topup/upload'),
+          ? banner('topup', 'Mess Top-Up', 'Today\'s mess is done', 'See the week and plan tomorrow\'s top-ups.', 'See week', 'topup')
+          : banner('topup', 'Mess Top-Up', 'Add your mess menu', 'We\'ll flag meals missing protein, fruit, veg, curd or nuts.', 'Add menu', 'topup/upload'),
       hostel.curfew ? banner(isWeakMess(dinnerScore) ? 'curfew warn' : 'curfew', 'Curfew-aware ordering',
         nowMin <= lastOrder ? `Order by ${formatClock(lastOrder)} tonight` : 'Curfew has passed tonight',
         `${hostel.name} closes at ${formatClock(hostel.curfew)}. We hide what won't make it.`,

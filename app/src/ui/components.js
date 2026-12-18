@@ -1,6 +1,7 @@
 // Shared UI pieces used across screens.
 import { h, rupees } from './dom.js';
 import { navigate } from '../core/router.js';
+import { GROUPS, GROUP_IDS } from '../domain/plate.js';
 
 export function topBar({ title, back, right } = {}) {
   return h('header', { class: 'topbar' },
@@ -29,10 +30,33 @@ export const vegMark = (veg) => h('span', { class: `veg-mark ${veg ? 'veg' : 'no
 export const proteinChip = (grams, extra = '') =>
   h('span', { class: `chip protein ${extra}` }, `${grams}g protein`);
 
-export function levelChip(level, gap) {
+// level + the meal's top gap from plate.js (analysis.ask).
+export function levelChip(level, ask) {
   if (level === 'none') return h('span', { class: 'chip muted' }, 'No menu');
-  if (level === 'ok') return h('span', { class: 'chip ok' }, 'Protein OK');
-  return h('span', { class: `chip ${level}` }, `${gap}g short`);
+  if (level === 'ok' || !ask) return h('span', { class: 'chip ok' }, 'Balanced');
+  return h('span', { class: `chip ${level}` }, `${GROUPS[ask.group].icon} Needs ${GROUPS[ask.group].label.toLowerCase()}`);
+}
+
+// The ICMR-NIN plate as five icons: full, partly there, or missing.
+export function plateRow(groups, { compact = false } = {}) {
+  return h('div', { class: `plate-row ${compact ? 'compact' : ''}`, role: 'list', 'aria-label': 'Food groups on this plate' },
+    GROUP_IDS.map((id) => {
+      const c = groups[id]?.coverage ?? 0;
+      const state = c >= 0.9 ? 'full' : c >= 0.4 ? 'part' : 'missing';
+      const word = state === 'full' ? 'covered' : state === 'part' ? 'partly covered' : 'missing';
+      return h('span', { class: `plate-dot ${state}`, role: 'listitem', title: `${GROUPS[id].label}: ${word}`, 'aria-label': `${GROUPS[id].label}: ${word}` },
+        h('span', { 'aria-hidden': 'true' }, GROUPS[id].icon), compact ? null : h('small', {}, GROUPS[id].label));
+    }));
+}
+
+// "+12g protein · fruit · curd" for a dish or a cart line.
+export function groupChips(item) {
+  const chips = [];
+  if (item.protein >= 6) chips.push(proteinChip(item.protein, item.proteinEstimated ? 'est' : ''));
+  for (const id of Object.keys(item.groups ?? {})) {
+    if (GROUPS[id]) chips.push(h('span', { class: `chip group ${id}` }, `${GROUPS[id].icon} ${GROUPS[id].label}`));
+  }
+  return chips;
 }
 
 export function proteinMeter(grams, target) {
@@ -79,11 +103,10 @@ export function menuItemRow(item, { qty, onAdd, onRemove }) {
   return h('div', { class: 'item-row' },
     h('div', { class: 'item-info' },
       vegMark(item.veg),
-      item.topup ? h('span', { class: 'item-ribbon' }, '◐ Protein Top-Up') : null,
+      item.topup ? h('span', { class: 'item-ribbon' }, '◐ Mess Top-Up') : null,
       h('div', { class: 'item-name' }, item.name),
       h('div', { class: 'item-price' }, rupees(item.price)),
-      h('div', { class: 'item-tags' },
-        item.protein ? proteinChip(item.protein, item.proteinEstimated ? 'est' : '') : null),
+      h('div', { class: 'item-tags' }, groupChips(item)),
       item.desc ? h('div', { class: 'item-desc' }, item.desc) : null),
     h('div', { class: 'item-media' },
       h('div', { class: 'item-photo', style: item.imageUrl ? {} : photoBg(item.veg ? 130 : 20) },

@@ -7,7 +7,7 @@
 //   search_menu(latitude, longitude, query, restaurantIdOfAddedItem, vegFilter)
 // get_restaurant_menu needs a saved-address id, so menus are built from
 // restaurant-scoped dish searches instead, to keep the user's addresses out.
-import { estimatePortionProtein, isTopUpCandidate } from '../../domain/dishProtein.js';
+import { estimatePortionProtein, dishTopUpGroups, isTopUpCandidate } from '../../domain/dishProtein.js';
 
 let rpcId = 0;
 
@@ -57,6 +57,7 @@ export function mapDish(i) {
     veg: Boolean(i.isVeg),
     protein: estimatePortionProtein(name),
     proteinEstimated: true,
+    groups: dishTopUpGroups(name),
     imageUrl: i.imageUrl ?? null,
     inStock: i.inStock !== 0,
     restaurantId: String(i.restaurant_id),
@@ -97,9 +98,11 @@ export function createMcpProvider({ endpoint, location, getLocation = () => loca
       return { ...base, menu };
     },
 
-    // Live protein top-ups: search Swiggy for small protein dishes near campus.
+    // Live top-ups: search Swiggy near campus for small portions that fill
+    // each plate group (protein, fruit, veg, milk & curd, nuts).
     async listTopUpItems() {
-      const results = await Promise.allSettled(topUpQueries.map((q) =>
+      const queries = Object.values(topUpQueries).flat();
+      const results = await Promise.allSettled(queries.map((q) =>
         callTool(endpoint, 'search_menu', { ...geoOf(), query: q })));
       const seen = new Set();
       return results.flatMap((r) => (r.status === 'fulfilled' ? (r.value.items ?? []).slice(0, 6) : []))

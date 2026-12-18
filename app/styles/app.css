@@ -414,3 +414,34 @@ h1, h2 { margin: 0; }
 .or-divider { display: flex; align-items: center; gap: 10px; margin: 18px 16px 0; color: var(--ink-3); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
 .or-divider::before, .or-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .topup-upload .hint { margin: 8px 16px; }
+
+/* ---- Balanced plate (ICMR-NIN food groups) ---- */
+.plate-row { display: flex; gap: 6px; margin-top: 10px; }
+.plate-dot { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 12px; font-size: 18px; background: var(--surface-2); border: 1px solid var(--line); }
+.plate-dot small { font-size: 10px; font-weight: 600; line-height: 1.15; text-align: center; color: var(--ink-2); }
+.plate-dot.full { background: var(--ok-soft); border-color: transparent; }
+.plate-dot.part { background: var(--accent-soft); border-color: transparent; }
+.plate-dot.missing { background: var(--surface); border-style: dashed; filter: grayscale(1); opacity: .55; }
+.plate-row.compact { gap: 4px; margin-top: 8px; }
+.plate-row.compact .plate-dot { flex: 0 0 auto; padding: 3px 7px; font-size: 14px; border-radius: 99px; }
+.day-summary .plate-dot { background: rgb(255 255 255 / .9); }
+.day-summary .plate-dot.missing { background: rgb(255 255 255 / .25); opacity: .7; }
+.day-summary .plate-dot small { color: var(--ink); }
+.day-summary-sub { font-size: 13px; opacity: .85; margin-top: 2px; }
+.banner-meter .plate-row { margin-top: 0; flex: 1; }
+.banner-meter .plate-dot { background: rgb(255 255 255 / .85); }
+.ask-card { margin: 14px 16px 0; padding: 18px; border-radius: 22px; background: var(--surface); box-shadow: var(--shadow); border: 2px solid var(--brand-soft); }
+.ask-eyebrow { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--brand-strong); }
+.ask-q { font-size: 21px; font-weight: 800; margin: 4px 0 6px; }
+.ask-why { margin: 0 0 6px; color: var(--ink-2); font-size: 14px; }
+.ask-card .btn.block { margin-top: 10px; }
+.also { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; }
+.also-chip { cursor: pointer; }
+.chip.group { background: var(--ok-soft); color: #166534; border-color: transparent; }
+.chip.group.fruit { background: #fde8e8; color: #9b1c1c; }
+.chip.group.dairy { background: #e8f1fd; color: #1e40af; }
+.chip.group.nuts { background: #f6eddf; color: #7c4a12; }
+.learn-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.learn-row > span:first-child { flex: 1; font-weight: 600; }
+.toast .row-gap { margin-top: 8px; }
+.wg-cell { font-size: 15px; }
