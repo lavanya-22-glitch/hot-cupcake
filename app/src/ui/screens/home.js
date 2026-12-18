@@ -72,7 +72,9 @@ export function renderHome(ctx) {
           analysis.items.slice(0, 3).join(' · '),
           analysis.level === 'ok' ? 'See week' : 'Add protein', `topup/${analysis.level === 'ok' ? '' : nextMeal}`,
           h('div', { class: 'banner-meter' }, proteinMeter(analysis.grams, analysis.target), levelChip(analysis.level, analysis.gap)))
-        : banner('topup', 'Mess Top-Up', 'Add your mess menu', 'We\'ll flag meals that are light on protein.', 'Add menu', 'topup/upload'),
+        : !nextMeal && Object.values(state.messMenu.week).some((d) => Object.values(d).some((m) => m.length))
+          ? banner('topup', 'Mess Top-Up', 'Today\'s mess is done', 'See the week and plan tomorrow\'s protein top-ups.', 'See week', 'topup')
+          : banner('topup', 'Mess Top-Up', 'Add your mess menu', 'We\'ll flag meals that are light on protein.', 'Add menu', 'topup/upload'),
       hostel.curfew ? banner(isWeakMess(dinnerScore) ? 'curfew warn' : 'curfew', 'Curfew-aware ordering',
         nowMin <= lastOrder ? `Order by ${formatClock(lastOrder)} tonight` : 'Curfew has passed tonight',
         `${hostel.name} closes at ${formatClock(hostel.curfew)}. We hide what won't make it.`,
