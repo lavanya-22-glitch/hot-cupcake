@@ -249,9 +249,20 @@ class ProxyHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
         if self.path == "/health":
             return self._json(200, {"ok": True, "signedIn": load_token() is not None})
+        if self.path == "/ai/status":
+            return self._json(200, {"available": ai_key() is not None, "model": AI_MODEL})
         self._json(404, {"error": "not found"})
 
     def do_POST(self):  # noqa: N802
+        if self.path == "/ai/menu":
+            origin = self.headers.get("Origin")
+            if origin is not None and not LOCAL_ORIGIN.match(origin):
+                return self._json(403, {"error": "origin not allowed"})
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+            try:
+                return self._json(200, {"text": ai_structure_menu(body.get("text", ""), body.get("images", []))})
+            except Exception as err:
+                return self._json(502, {"error": str(err)})
         parts = self.path.strip("/").split("/")
         if len(parts) != 2 or parts[0] != "mcp" or parts[1] not in SESSIONS:
             return self._json(404, {"error": "use /mcp/food, /mcp/im or /mcp/dineout"})
@@ -280,6 +291,50 @@ class ProxyHandler(http.server.BaseHTTPRequestHandler):
 
 # Browsing tools only (names from Swiggy Food's live tools/list, Dec 2026).
 READ_ONLY_TOOLS = {"search_restaurants", "search_menu", "get_restaurant_menu"}
+
+
+# ------------------------------------------------------------- AI menu reader
+# Optional. Put a Google AI Studio key (works for Gemma) in proxy/.ai_key or the
+# GEMINI_API_KEY environment variable. The key stays here; the browser never sees it.
+AI_KEY_FILE = Path(__file__).with_name(".ai_key")  # git-ignored
+AI_MODEL = __import__("os").environ.get("AI_MODEL", "gemma-3-27b-it")
+AI_PROMPT = """You read Indian hostel mess menus. Convert the menu below (text and/or page images) into EXACTLY this plain-text format, nothing else:
+
+Monday
+Breakfast: item, item
+Lunch: item, item
+Snacks: item, item
+Dinner: item, item
+Tuesday
+...
+
+Rules: one day heading per day (Monday..Sunday), meal lines only for meals present, items comma-separated in Title Case, keep dish names as written, drop prices/timings/notes, no markdown, no commentary."""
+
+
+def ai_key() -> str | None:
+    env = __import__("os").environ.get("GEMINI_API_KEY")
+    if env:
+        return env.strip()
+    return AI_KEY_FILE.read_text().strip() if AI_KEY_FILE.exists() else None
+
+
+def ai_structure_menu(text: str, images: list[str]) -> str:
+    key = ai_key()
+    if not key:
+        raise RuntimeError("No AI key set. Put it in proxy/.ai_key (see docs/MCP.md).")
+    parts = [{"text": AI_PROMPT + ("\n\nExtracted text:\n" + text[:20000] if text else "")}]
+    for img in images[:3]:  # data URLs from the browser: data:image/png;base64,...
+        mime, _, b64 = img.partition(";base64,")
+        parts.append({"inline_data": {"mime_type": mime.removeprefix("data:") or "image/png", "data": b64}})
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{AI_MODEL}:generateContent"
+    try:
+        _, _, raw = _post(url, {"contents": [{"role": "user", "parts": parts}],
+                                "generationConfig": {"temperature": 0}}, {"x-goog-api-key": key})
+    except urllib.error.HTTPError as err:
+        raise RuntimeError(f"AI service returned {err.code}: {err.read()[:300]!r}") from err
+    data = json.loads(raw)
+    out = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
+    return out.replace("```", "").strip()
 
 
 def serve():

@@ -11,6 +11,7 @@ import { parseMessMenu } from '../../domain/messMenu.js';
 import { suggestTopUps } from '../../domain/suggest.js';
 import { batchSlots } from '../../domain/delivery.js';
 import { SAMPLE_MENU_TEXT } from '../../data/sampleMessMenu.js';
+import { readMenuFile, aiAvailable } from '../../services/menuImport.js';
 import { navigate } from '../../core/router.js';
 
 export function renderTopUp(ctx) {
@@ -106,10 +107,69 @@ function renderMeal(ctx, meal) {
       : h('div', { class: 'ok-box' }, 'This meal already covers your target. No top-up needed.'));
 }
 
+// Kept across re-renders (a nudge or clock tick re-renders the screen).
+const upload = { text: '', status: '', busy: false, useAi: true, aiReady: null };
+
+function dropZone(ctx, textarea, runParse) {
+  if (upload.aiReady === null) {
+    upload.aiReady = false;
+    aiAvailable().then((ok) => { upload.aiReady = ok; ctx.rerender(); });
+  }
+  const input = h('input', { type: 'file', accept: 'application/pdf,image/*', hidden: true, onchange: (e) => handle(e.target.files[0]) });
+
+  async function handle(file) {
+    if (!file || upload.busy) return;
+    upload.busy = true;
+    const setStatus = (s) => { upload.status = s; statusEl.textContent = s; };
+    setStatus(`Reading ${file.name}…`);
+    zone.classList.add('busy');
+    try {
+      const res = await readMenuFile(file, { useAi: upload.aiReady && upload.useAi, onStatus: setStatus });
+      upload.text = res.text;
+      textarea.value = res.text;
+      setStatus(`Read with ${res.method}. Check the text below, fix anything odd, then tap Read menu.${res.warning ? ` (${res.warning})` : ''}`);
+      runParse();
+    } catch (err) {
+      setStatus(`Couldn't read that file: ${err.message}`);
+    } finally {
+      upload.busy = false;
+      zone.classList.remove('busy', 'over');
+    }
+  }
+
+  const statusEl = h('p', { class: 'drop-status', 'aria-live': 'polite' }, upload.status);
+  const zone = h('div', {
+    class: `drop-zone ${upload.busy ? 'busy' : ''}`, role: 'button', tabindex: '0',
+    'aria-label': 'Upload your mess menu as a PDF or photo',
+    onclick: () => input.click(),
+    onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } },
+    ondragover: (e) => { e.preventDefault(); zone.classList.add('over'); },
+    ondragleave: () => zone.classList.remove('over'),
+    ondrop: (e) => { e.preventDefault(); handle(e.dataTransfer.files[0]); },
+  },
+  h('div', { class: 'drop-icon', 'aria-hidden': 'true' }, '⇪'),
+  h('strong', {}, 'Drop your mess menu PDF or photo'),
+  h('span', { class: 'muted' }, 'or tap to choose a file · PDF, JPG, PNG'),
+  input);
+
+  return h('div', {},
+    zone,
+    h('label', { class: 'ai-toggle' },
+      h('input', { type: 'checkbox', checked: upload.useAi && upload.aiReady, disabled: !upload.aiReady, onchange: (e) => { upload.useAi = e.target.checked; } }),
+      h('span', {}, upload.aiReady
+        ? 'Tidy messy tables with AI (Gemma)'
+        : 'AI tidy-up is off: no AI key set in the proxy. Text and OCR reading still work.')),
+    statusEl);
+}
+
 function renderUpload(ctx) {
   let preview = null;
   const out = h('div', { class: 'parse-out' });
-  const textarea = h('textarea', { class: 'menu-input', rows: 14, placeholder: 'Monday\nBreakfast: Poha, Tea\nLunch: Rajma, Rice, Roti\nDinner: Aloo Tinda, Dal, Roti' });
+  const textarea = h('textarea', {
+    class: 'menu-input', rows: 14, value: upload.text,
+    placeholder: 'Monday\nBreakfast: Poha, Tea\nLunch: Rajma, Rice, Roti\nDinner: Aloo Tinda, Dal, Roti',
+    oninput: (e) => { upload.text = e.target.value; },
+  });
 
   const runParse = () => {
     preview = parseMessMenu(textarea.value);
@@ -123,10 +183,12 @@ function renderUpload(ctx) {
 
   return h('div', { class: 'screen topup-upload' },
     topBar({ title: 'Your mess menu', back: true }),
-    h('p', { class: 'hint' }, 'Paste the weekly menu from your mess notice board or WhatsApp group. One day per heading, one meal per line.'),
+    h('div', { class: 'upload-block' }, dropZone(ctx, textarea, () => runParse())),
+    h('div', { class: 'or-divider' }, h('span', {}, 'or type / paste it')),
+    h('p', { class: 'hint' }, 'One day per heading, one meal per line.'),
     textarea,
     h('div', { class: 'row-gap' },
       h('button', { class: 'btn primary', onclick: runParse }, 'Read menu'),
-      h('button', { class: 'btn ghost', onclick: () => { textarea.value = SAMPLE_MENU_TEXT; runParse(); } }, 'Use sample')),
+      h('button', { class: 'btn ghost', onclick: () => { textarea.value = upload.text = SAMPLE_MENU_TEXT; runParse(); } }, 'Use sample')),
     out);
 }

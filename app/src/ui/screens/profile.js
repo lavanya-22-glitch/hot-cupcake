@@ -3,7 +3,6 @@
 import { h } from '../dom.js';
 import { topBar, section } from '../components.js';
 import { actions, store } from '../../state.js';
-import { HOSTELS } from '../../data/hostels.js';
 import { formatClock } from '../../domain/time.js';
 import { setTimeOfDay, advanceMinutes, resetClock, isShifted } from '../../core/clock.js';
 
@@ -32,9 +31,12 @@ export function renderProfile(ctx) {
       h('p', { class: 'hint' }, 'Jump the clock to see protein and curfew nudges fire before each mess meal.')),
 
     section('Hostel',
-      field('Your hostel', h('select', { onchange: (e) => actions.updateProfile({ hostelId: e.target.value }) },
-        HOSTELS.map((hs) => h('option', { value: hs.id, selected: hs.id === p.hostelId },
-          `${hs.name} (${hs.type}) · ${hs.curfew ? `curfew ${formatClock(hs.curfew)}` : 'no curfew'}`))))),
+      h('a', { class: 'hostel-summary', href: '#/hostel' },
+        h('div', {},
+          h('strong', {}, p.hostel.name),
+          h('div', { class: 'muted' }, `${p.hostel.locationLabel ?? 'Pinned on map'} · ${p.hostel.curfew ? `curfew ${formatClock(p.hostel.curfew)}` : 'no curfew'}`),
+          h('div', { class: 'muted' }, `Mess: lunch ${formatClock(p.hostel.mealTimes.lunch)} · dinner ${formatClock(p.hostel.mealTimes.dinner)}`)),
+        h('span', { class: 'btn small' }, 'Edit'))),
 
     section('Protein',
       field('Daily protein target (g)', h('input', {

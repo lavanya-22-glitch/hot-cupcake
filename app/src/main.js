@@ -5,7 +5,7 @@ import { now, onClockChange } from './core/clock.js';
 import { parseRoute, onRouteChange, navigate } from './core/router.js';
 import { createCatalog } from './services/catalog/index.js';
 import { createNotifier } from './services/notifier.js';
-import { hostelById } from './data/hostels.js';
+import { renderHostel } from './ui/screens/hostel.js';
 import { analyseMeal } from './domain/proteinGap.js';
 import { planNudges } from './domain/nudges.js';
 import { dayKey, MEALS } from './domain/time.js';
@@ -21,13 +21,14 @@ import { renderProfile } from './ui/screens/profile.js';
 
 const SCREENS = {
   home: renderHome, restaurant: renderRestaurant, cart: renderCart, topup: renderTopUp,
-  orders: renderOrders, inbox: renderInbox, profile: renderProfile,
+  orders: renderOrders, inbox: renderInbox, profile: renderProfile, hostel: renderHostel,
 };
-const TAB_FOR = { restaurant: 'home', orders: 'cart' };
+const TAB_FOR = { restaurant: 'home', orders: 'cart', hostel: 'profile' };
 
 const root = document.getElementById('app');
 const toastHost = document.getElementById('toasts');
-const catalog = createCatalog();
+const locationOf = () => { const { lat, lng } = store.get().profile.hostel; return { lat, lng }; };
+const catalog = createCatalog(locationOf);
 const cache = { restaurants: undefined, restaurant: {}, topUpItems: undefined };
 let query = '';
 
@@ -42,7 +43,7 @@ function today(state, date) {
 function todaysNudges(state = store.get(), date = now()) {
   const t = today(state, date);
   return planNudges({
-    dateKey: date.toDateString(), day: t.dayKey, hostel: hostelById(state.profile.hostelId),
+    dateKey: date.toDateString(), day: t.dayKey, hostel: state.profile.hostel,
     menuDay: t.menuDay, profile: state.profile, topUpItems: cache.topUpItems ?? [],
   });
 }
@@ -74,7 +75,7 @@ function render() {
   const date = now();
   const ctx = {
     state, route, now: date, catalog, cache, query,
-    hostel: hostelById(state.profile.hostelId),
+    hostel: state.profile.hostel,
     today: today(state, date),
     topUpItems: cache.topUpItems,
     nudges: todaysNudges(state, date),
@@ -104,11 +105,26 @@ function loadRestaurants() {
 
 const notify = createNotifier({ store, getTodayNudges: () => todaysNudges(), showToast });
 
+function loadTopUps() {
+  catalog.listTopUpItems().then((items) => { cache.topUpItems = items; render(); notify(now()); });
+}
+
+// When the student moves their hostel pin, everything location-based reloads.
+const locationKey = () => { const { lat, lng } = locationOf(); return `${lat.toFixed(4)},${lng.toFixed(4)}`; };
+let lastLocation = locationKey();
+store.subscribe(() => {
+  if (locationKey() === lastLocation) return;
+  lastLocation = locationKey();
+  Object.assign(cache, { restaurants: undefined, restaurant: {}, topUpItems: undefined });
+  loadRestaurants();
+  loadTopUps();
+});
+
 store.subscribe(render);
 onRouteChange(render);
 onClockChange((date) => { render(); notify(date); });
 setInterval(() => notify(now()), 15_000);
 
-catalog.listTopUpItems().then((items) => { cache.topUpItems = items; render(); notify(now()); });
+loadTopUps();
 loadRestaurants();
 render();

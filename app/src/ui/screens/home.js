@@ -5,8 +5,6 @@ import { restaurantCard, proteinMeter, levelChip, skeletonCards } from '../compo
 import { MEAL_LABELS, minutesOfDay, toMinutes, formatClock } from '../../domain/time.js';
 import { canBeatCurfew, curfewDeadline, nextOpenSlot, batchFeePerOrder } from '../../domain/delivery.js';
 import { messScore, isWeakMess } from '../../domain/proteinGap.js';
-import { HOSTELS } from '../../data/hostels.js';
-import { actions } from '../../state.js';
 import { navigate } from '../../core/router.js';
 
 const CRAVINGS = [
@@ -54,11 +52,11 @@ export function renderHome(ctx) {
     // Address header
     h('header', { class: 'home-head' },
       h('div', { class: 'loc' },
-        h('div', { class: 'loc-row' },
+        h('a', { class: 'loc-row', href: '#/hostel', 'aria-label': `Delivering to ${hostel.name}. Change hostel location and timings` },
           h('span', { class: 'loc-pin', 'aria-hidden': 'true' }, '➤'),
-          h('select', { class: 'loc-select', 'aria-label': 'Deliver to hostel', onchange: (e) => actions.updateProfile({ hostelId: e.target.value }) },
-            HOSTELS.map((hs) => h('option', { value: hs.id, selected: hs.id === hostel.id }, hs.name)))),
-        h('div', { class: 'loc-sub' }, `${hostel.type} · Main gate${hostel.curfew ? ` · closes ${formatClock(hostel.curfew)}` : ''}`)),
+          h('span', { class: 'loc-name' }, hostel.name),
+          h('span', { class: 'loc-caret', 'aria-hidden': 'true' }, '▾')),
+        h('div', { class: 'loc-sub' }, `${hostel.locationLabel ?? 'Pinned on map'}${hostel.curfew ? ` · closes ${formatClock(hostel.curfew)}` : ' · no curfew'}`)),
       h('a', { class: 'avatar', href: '#/profile', 'aria-label': 'Profile' }, state.profile.name[0])),
 
     h('form', { class: 'search', onsubmit: (e) => { e.preventDefault(); ctx.search(e.target.q.value); } },

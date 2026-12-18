@@ -5,11 +5,11 @@ import { APP_CONFIG } from '../../config.js';
 import { createMockProvider } from './mockProvider.js';
 import { createMcpProvider } from './mcpProvider.js';
 
-export function createCatalog() {
+export function createCatalog(getLocation = () => APP_CONFIG.mcp.location) {
   const mock = createMockProvider();
   if (APP_CONFIG.catalogProvider !== 'mcp') return mock;
 
-  const live = createMcpProvider(APP_CONFIG.mcp);
+  const live = createMcpProvider({ ...APP_CONFIG.mcp, getLocation });
   const catalog = { id: 'mcp', label: live.label, lastError: null };
 
   const withFallback = (fn, isEmpty) => async (...args) => {

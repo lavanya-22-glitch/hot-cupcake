@@ -2,7 +2,7 @@
 
 A food-delivery app prototype for **Swiggy Food for Thought 2.0** that adds three features for hostel students:
 
-1. **Mess menu → protein gap.** Students paste their weekly mess menu. The app estimates the protein in each meal and flags meals that fall short of the student's daily target.
+1. **Mess menu → protein gap.** Students drop their mess menu as a PDF or photo (read with PDF text extraction, OCR, or optional Gemma AI) or paste it. The app estimates the protein in each meal and flags meals that fall short of the student's daily target.
 2. **Timed top-up nudges with hostel batch drops.** About 90 minutes before a light meal, the student gets a nudge such as "Dinner is light on protein. Add paneer bhurji (+18g) for ₹70?" Every top-up for a hostel arrives in one shared delivery just before the mess opens, so each student pays only part of one delivery trip.
 3. **Curfew-aware ordering.** The app knows each hostel's closing time. If tonight's mess looks weak, it sends "order by 7:15 to beat your 8:00 PM curfew" an hour before the last safe order time, and marks restaurants that can't deliver in time.
 
@@ -16,7 +16,7 @@ Needs Python 3 (already on this PC). From this folder:
 python -m http.server 5173 --directory app
 ```
 
-Then open http://localhost:5173. The domain tests are at http://localhost:5173/tests/index.html (32 tests).
+Then open http://localhost:5173. Set your hostel's map pin, curfew and mess timings in **Profile → Hostel → Edit**. The domain tests are at http://localhost:5173/tests/index.html (32 tests).
 
 **Live Swiggy data:** in a second terminal run `python proxy/swiggy_mcp_proxy.py serve` (run `... login` first, once). Restaurants, dishes and protein top-ups then come from Swiggy Food MCP, read-only. Without the proxy, the app quietly uses sample data. See [docs/MCP.md](docs/MCP.md).
 

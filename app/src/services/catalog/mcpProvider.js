@@ -66,8 +66,9 @@ export function mapDish(i) {
   };
 }
 
-export function createMcpProvider({ endpoint, location, topUpQueries }) {
-  const geo = { latitude: location.lat, longitude: location.lng };
+export function createMcpProvider({ endpoint, location, getLocation = () => location, topUpQueries }) {
+  // Read the pin on every call, so moving the hostel pin moves the search.
+  const geoOf = () => { const l = getLocation(); return { latitude: l.lat, longitude: l.lng }; };
   const restaurantCache = new Map();
 
   return {
@@ -75,7 +76,7 @@ export function createMcpProvider({ endpoint, location, topUpQueries }) {
     label: 'Swiggy MCP (live)',
 
     async listRestaurants({ query = '' } = {}) {
-      const data = await callTool(endpoint, 'search_restaurants', { ...geo, query: query || 'food' });
+      const data = await callTool(endpoint, 'search_restaurants', { ...geoOf(), query: query || 'food' });
       const list = (data.restaurants ?? []).map(mapRestaurant).filter((r) => r.open);
       list.forEach((r) => restaurantCache.set(r.id, r));
       return list;
@@ -86,7 +87,7 @@ export function createMcpProvider({ endpoint, location, topUpQueries }) {
       // Restaurant-scoped dish searches: its cuisines plus a protein sweep.
       const queries = [...new Set([...base.cuisines.slice(0, 2), 'paneer', 'egg'])].slice(0, 3);
       const results = await Promise.allSettled(queries.map((q) =>
-        callTool(endpoint, 'search_menu', { ...geo, query: q, restaurantIdOfAddedItem: id })));
+        callTool(endpoint, 'search_menu', { ...geoOf(), query: q, restaurantIdOfAddedItem: id })));
       const seen = new Set();
       const menu = results.flatMap((r) => (r.status === 'fulfilled' ? r.value.items ?? [] : []))
         .map(mapDish)
@@ -99,7 +100,7 @@ export function createMcpProvider({ endpoint, location, topUpQueries }) {
     // Live protein top-ups: search Swiggy for small protein dishes near campus.
     async listTopUpItems() {
       const results = await Promise.allSettled(topUpQueries.map((q) =>
-        callTool(endpoint, 'search_menu', { ...geo, query: q })));
+        callTool(endpoint, 'search_menu', { ...geoOf(), query: q })));
       const seen = new Set();
       return results.flatMap((r) => (r.status === 'fulfilled' ? (r.value.items ?? []).slice(0, 6) : []))
         .map(mapDish)
