@@ -300,7 +300,7 @@ AI_KEY_FILE = Path(__file__).with_name(".ai_key")  # git-ignored
 AI_MODEL = __import__("os").environ.get("AI_MODEL", "gemma-4-31b-it")
 # Tried in order; duplicates removed. Override the first with AI_MODEL.
 AI_TIMEOUT_S = 90  # big models "think" before answering
-AI_MODELS = list(dict.fromkeys([AI_MODEL, "gemma-4-31b-it", "gemma-4-26b-a4b-it", "gemini-flash-lite-latest"]))
+AI_MODELS = list(dict.fromkeys([AI_MODEL, "gemma-4-31b-it", "gemma-4-26b-a4b-it", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-flash-lite-latest"]))
 AI_PROMPT = """You read Indian hostel mess menus. Convert the menu below (text and/or page images) into EXACTLY this plain-text format, nothing else:
 
 Monday
