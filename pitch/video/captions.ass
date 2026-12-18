@@ -1,0 +1,33 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Brand,Segoe UI,30,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,2,0,1,0,0,7,900,120,110,1
+Style: Title,Segoe UI,72,&H000C59E8,&H000C59E8,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,7,900,120,165,1
+Style: Step,Segoe UI,34,&H00A8A2A8,&H00A8A2A8,&H00000000,&H00000000,1,0,0,0,100,100,1,0,1,0,0,7,900,120,330,1
+Style: Caption,Segoe UI,50,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,7,900,120,400,1
+Style: Foot,Segoe UI,26,&H00A8A2A8,&H00A8A2A8,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,1,900,120,90,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:01:53.10,Brand,,0,0,0,,FOOD FOR THOUGHT 2.0 · PROTOTYPE
+Dialogue: 0,0:00:00.00,0:01:53.10,Title,,0,0,0,,Mess Top-Up
+Dialogue: 0,0:00:00.00,0:01:53.10,Foot,,0,0,0,,Live restaurant & dish data via Swiggy Food MCP · cart and payment simulated
+Dialogue: 0,0:00:00.00,0:00:18.30,Step,,0,0,0,,1 / 7  ·  THE PROBLEM
+Dialogue: 0,0:00:00.00,0:00:18.30,Caption,,0,0,0,,Hostel students pay for dinner twice: once for the mess, and again to fix it.
+Dialogue: 0,0:00:18.30,0:00:32.07,Step,,0,0,0,,2 / 7  ·  PIN YOUR HOSTEL
+Dialogue: 0,0:00:18.30,0:00:32.07,Caption,,0,0,0,,Pin the hostel gate and set the curfew. Restaurants load live from Swiggy MCP.
+Dialogue: 0,0:00:32.07,0:00:47.78,Step,,0,0,0,,3 / 7  ·  MESS MENU → PROTEIN GAP
+Dialogue: 0,0:00:32.07,0:00:47.78,Caption,,0,0,0,,Drop in the mess menu. Each meal gets a protein estimate.
+Dialogue: 0,0:00:47.78,0:01:09.34,Step,,0,0,0,,4 / 7  ·  NUDGE → TOP-UP → HOSTEL DROP
+Dialogue: 0,0:00:47.78,0:01:09.34,Caption,,0,0,0,,6 PM: one nudge. Real Swiggy dishes. One shared hostel trip: ₹7, not ₹35.
+Dialogue: 0,0:01:09.34,0:01:23.65,Step,,0,0,0,,5 / 7  ·  CURFEW-AWARE ORDERING
+Dialogue: 0,0:01:09.34,0:01:23.65,Caption,,0,0,0,,Weak-mess night: order by 7:15 to beat the 8 PM curfew. Late restaurants are flagged.
+Dialogue: 0,0:01:23.65,0:01:39.47,Step,,0,0,0,,6 / 7  ·  BUILT ON SWIGGY MCP
+Dialogue: 0,0:01:23.65,0:01:39.47,Caption,,0,0,0,,Built on what Swiggy already has: live MCP search, riders and ETAs.
+Dialogue: 0,0:01:39.47,0:01:53.10,Step,,0,0,0,,7 / 7  ·  WE FIX THE MESS
+Dialogue: 0,0:01:39.47,0:01:53.10,Caption,,0,0,0,,We don't replace the mess. We fix it.

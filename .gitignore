@@ -3,3 +3,5 @@ proxy/.swiggy_token.json
 __pycache__/
 .claude/
 proxy/.ai_key
+.venv-video/
+pitch/video/work/
