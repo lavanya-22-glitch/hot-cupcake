@@ -40,12 +40,12 @@ PROTOCOL_VERSION = "2025-06-18"
 
 
 # --------------------------------------------------------------------- http utils
-def _post(url: str, data: dict | bytes, headers: dict | None = None, form: bool = False):
+def _post(url: str, data: dict | bytes, headers: dict | None = None, form: bool = False, timeout: int = 30):
     body = urllib.parse.urlencode(data).encode() if form else (data if isinstance(data, bytes) else json.dumps(data).encode())
     hdrs = {"Content-Type": "application/x-www-form-urlencoded" if form else "application/json"}
     hdrs.update(headers or {})
     req = urllib.request.Request(url, data=body, headers=hdrs, method="POST")
-    with urllib.request.urlopen(req, timeout=30) as res:
+    with urllib.request.urlopen(req, timeout=timeout) as res:
         return res.status, dict(res.headers), res.read()
 
 
@@ -297,7 +297,10 @@ READ_ONLY_TOOLS = {"search_restaurants", "search_menu", "get_restaurant_menu"}
 # Optional. Put a Google AI Studio key (works for Gemma) in proxy/.ai_key or the
 # GEMINI_API_KEY environment variable. The key stays here; the browser never sees it.
 AI_KEY_FILE = Path(__file__).with_name(".ai_key")  # git-ignored
-AI_MODEL = __import__("os").environ.get("AI_MODEL", "gemma-3-27b-it")
+AI_MODEL = __import__("os").environ.get("AI_MODEL", "gemma-4-31b-it")
+# Tried in order; duplicates removed. Override the first with AI_MODEL.
+AI_TIMEOUT_S = 90  # big models "think" before answering
+AI_MODELS = list(dict.fromkeys([AI_MODEL, "gemma-4-31b-it", "gemma-4-26b-a4b-it", "gemini-flash-lite-latest"]))
 AI_PROMPT = """You read Indian hostel mess menus. Convert the menu below (text and/or page images) into EXACTLY this plain-text format, nothing else:
 
 Monday
@@ -308,7 +311,21 @@ Dinner: item, item
 Tuesday
 ...
 
-Rules: one day heading per day (Monday..Sunday), meal lines only for meals present, items comma-separated in Title Case, keep dish names as written, drop prices/timings/notes, no markdown, no commentary."""
+Rules: one day heading per day (Monday..Sunday), meal lines only for meals present, items comma-separated in Title Case, keep dish names as written, drop prices/timings/notes, no markdown, no commentary.
+
+Put the final menu, and only the menu, between a line saying BEGIN_MENU and a line saying END_MENU."""
+
+
+def _final_menu(data: dict) -> str:
+    """Keep only the answer: drop 'thought' parts, then take the last
+    BEGIN_MENU..END_MENU block if the model wrote one."""
+    parts = data["candidates"][0]["content"]["parts"]
+    text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+    blocks = re.findall(r"BEGIN_MENU\s*(.*?)\s*END_MENU", text, flags=re.S)
+    if blocks:
+        text = blocks[-1]
+    lines = [re.sub(r"^[\s*•\-]+", "", line).strip() for line in text.replace("```", "").splitlines()]
+    return "\n".join(line for line in lines if line)
 
 
 def ai_key() -> str | None:
@@ -326,15 +343,33 @@ def ai_structure_menu(text: str, images: list[str]) -> str:
     for img in images[:3]:  # data URLs from the browser: data:image/png;base64,...
         mime, _, b64 = img.partition(";base64,")
         parts.append({"inline_data": {"mime_type": mime.removeprefix("data:") or "image/png", "data": b64}})
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{AI_MODEL}:generateContent"
-    try:
-        _, _, raw = _post(url, {"contents": [{"role": "user", "parts": parts}],
-                                "generationConfig": {"temperature": 0}}, {"x-goog-api-key": key})
-    except urllib.error.HTTPError as err:
-        raise RuntimeError(f"AI service returned {err.code}: {err.read()[:300]!r}") from err
-    data = json.loads(raw)
-    out = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
-    return out.replace("```", "").strip()
+    body = {"contents": [{"role": "user", "parts": parts}], "generationConfig": {"temperature": 0}}
+    errors = []
+    # Gemma first; if a model is busy (503/429) or missing (404), retry once,
+    # then fall back to the next model on the same key.
+    for model in AI_MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        for attempt in range(2):
+            try:
+                _, _, raw = _post(url, body, {"x-goog-api-key": key}, timeout=AI_TIMEOUT_S)
+                out = _final_menu(json.loads(raw))
+                if not out:
+                    raise ValueError("empty")
+                sys.stderr.write(f"[ai] menu read with {model}\n")
+                return out
+            except urllib.error.HTTPError as err:
+                errors.append(f"{model}: {err.code}")
+                if err.code in (429, 500, 503) and attempt == 0:
+                    time.sleep(2)
+                    continue
+                break
+            except (KeyError, IndexError, ValueError):
+                errors.append(f"{model}: empty reply")
+                break
+            except TimeoutError:
+                errors.append(f"{model}: timed out")
+                break
+    raise RuntimeError("AI models unavailable right now (" + ", ".join(errors) + "). Try again in a minute.")
 
 
 def serve():

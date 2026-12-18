@@ -47,4 +47,4 @@ The mess-menu upload reads typed PDFs directly and runs OCR on scans and photos 
 2. Save it in `proxy/.ai_key`, a single line with just the key. This file is git-ignored; never commit or share it. Alternatively, set the `GEMINI_API_KEY` environment variable before starting the proxy.
 3. Restart `python proxy/swiggy_mcp_proxy.py serve`. The upload screen then shows "Tidy messy tables with AI (Gemma)".
 
-The key is only read by the proxy; the browser app never sees it. To use another model, set the `AI_MODEL` environment variable (default `gemma-3-27b-it`).
+The key is only read by the proxy; the browser app never sees it. To use another model, set the `AI_MODEL` environment variable (default `gemma-4-31b-it`).
