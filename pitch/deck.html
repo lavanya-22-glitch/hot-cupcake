@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mess Top-Up · Business case</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  :root { --o: #e8590c; --o2: #b8420a; --os: #fff0e6; --ink: #1c1917; --ink2: #57534e; --line: #eeeae7; --g: #16a34a; --todo: #fde68a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #d6d3d1; font-family: "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+  .slide { width: 1280px; height: 720px; margin: 24px auto; background: #fff; position: relative; overflow: hidden; padding: 44px 56px 40px; page-break-after: always; break-after: page; }
+  @media print { body { background: #fff; } .slide { margin: 0; } }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .kicker { font-size: 14px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--o); }
+  .num { font-size: 13px; color: var(--ink2); font-weight: 600; }
+  h1 { font-size: 38px; line-height: 1.12; margin: 0 0 6px; letter-spacing: -.01em; }
+  h1 em { font-style: normal; color: var(--o); }
+  .sub { font-size: 17px; color: var(--ink2); margin: 0 0 22px; max-width: 1000px; }
+  .bar { position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: linear-gradient(var(--o2), var(--o)); }
+  .grid { display: grid; gap: 18px; }
+  .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+  .card { border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; background: #fff; box-shadow: 0 2px 10px rgb(0 0 0 / .05); }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card p, .card li { font-size: 14px; line-height: 1.42; color: var(--ink2); margin: 0; }
+  .card ul { margin: 4px 0 0; padding-left: 18px; } .card li { margin: 3px 0; }
+  .stat { font-size: 34px; font-weight: 900; color: var(--o); line-height: 1; margin-bottom: 6px; }
+  .tint { background: var(--os); border-color: #fbd5bd; }
+  .dark { background: linear-gradient(135deg, var(--o2), var(--o)); color: #fff; border: 0; }
+  .dark p, .dark li, .dark h3 { color: #fff; }
+  .todo { background: var(--todo); color: #78350f; font-weight: 700; padding: 0 5px; border-radius: 4px; }
+  .src { position: absolute; left: 56px; right: 56px; bottom: 16px; font-size: 10.5px; color: #a8a29e; line-height: 1.35; }
+  .insight { margin-top: 16px; padding: 14px 20px; border-radius: 14px; background: var(--ink); color: #fff; font-size: 19px; font-weight: 700; }
+  .insight span { color: #ffb98a; }
+  .chip { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 99px; background: var(--os); color: var(--o2); margin-right: 6px; }
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 16px; }
+  .step { border-radius: 14px; padding: 12px 14px; background: var(--os); border: 1px solid #fbd5bd; position: relative; }
+  .step b { display: block; font-size: 13px; color: var(--o2); margin-bottom: 4px; }
+  .step span { font-size: 13.5px; line-height: 1.38; }
+  .step:not(:last-child)::after { content: "→"; position: absolute; right: -11px; top: 40%; color: var(--o); font-weight: 900; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td, th { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }
+  td.r { text-align: right; font-weight: 800; color: var(--o2); white-space: nowrap; }
+  .tl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .phase { border-top: 6px solid var(--o); }
+  .phase:nth-child(2) { border-top-color: #f08a4b; } .phase:nth-child(3) { border-top-color: #f6b48a; }
+</style>
+</head>
+<body>
+
+<!-- 1. CAMPUS INSIGHT -->
+<section class="slide">
+  <div class="bar"></div>
+  <div class="top"><span class="kicker">1 · Campus insight</span><span class="num">Team <span class="todo">[team name]</span> · <span class="todo">[college]</span></span></div>
+  <h1>Hostel students already <em>pay for dinner twice</em>:<br>once for the mess, once to fix it.</h1>
+  <p class="sub">The mess fills the stomach but not the protein, and in many hostels the curfew closes the only exit, food delivery, just when the mess disappoints.</p>
+  <div class="grid g3">
+    <div class="card"><div class="stat">&lt;15g</div><h3>protein on a typical mess plate</h3><p>Carb-heavy thalis leave a ~20g gap per meal against a 60g/day need. Students patch it with kettle eggs, shared whey tubs and canteen omelettes, all outside Swiggy.</p></div>
+    <div class="card"><div class="stat">₹700–900</div><h3>a week on top-up protein</h3><p>Estimated extra spend reported for hostel students on top of mess fees: frequent, small, predictable. A habit no app owns today.</p></div>
+    <div class="card"><div class="stat">8 PM</div><h3>curfews close the gate on dinner</h3><p>Women's hostels at Jamia, BHU and BBAU have had 8 PM cut-offs; food orders are the first casualty. Students only learn their order is too late once it's stuck at the gate.</p></div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card tint"><h3>Our campus validation</h3><p>Survey of <span class="todo">[N]</span> hostel students + <span class="todo">[n]</span> interviews + gate observation (<span class="todo">[n]</span> deliveries timed):</p>
+      <ul><li><span class="todo">[x]%</span> add protein to mess meals at least weekly; median spend <span class="todo">₹[y]</span>/week</li>
+      <li><span class="todo">[x]%</span> had a dinner order fail or arrive after curfew this semester</li>
+      <li><span class="todo">[x]%</span> would add a ₹50 protein add-on if it arrived before the mess opens</li></ul></div>
+    <div class="card dark"><h3>What the research changed</h3><p>We started from "help students skip the mess". Students said no: the mess is prepaid and social. They want to <b>fix</b> it, not replace it. So we built an add-on, timed to the mess and to the curfew.</p></div>
+  </div>
+  <div class="src">Sources: mess protein & spend estimates from Indian hostel nutrition guides (gymbuddyindia.com, kabo.co.in, gooddot.in); curfew cases from Newslaundry/The Quint (Jamia 2018), Hindustan Times (BHU 2018), Careers360 (BBAU 2026). Highlighted fields are filled from our survey before submission.</div>
+</section>
+
+<!-- 2. PROPOSED SOLUTION -->
+<section class="slide">
+  <div class="bar"></div>
+  <div class="top"><span class="kicker">2 · Proposed solution</span><span class="num">Mess Top-Up</span></div>
+  <h1>Mess Top-Up: <em>we don't replace the mess, we fix it.</em></h1>
+  <p class="sub">A campus layer inside the Swiggy app that reads the student's mess menu, spots what's missing, and delivers a small add-on before the meal and before the gates close.</p>
+  <div class="grid g3">
+    <div class="card"><span class="chip">AI</span><h3 style="margin-top:8px">1 · Mess menu → protein gap</h3><p>Students drop the mess menu as a PDF, photo or text. PDF text extraction, OCR and an LLM (Gemma) turn it into a weekly plan; each meal gets an estimated protein score against the student's target.</p></div>
+    <div class="card"><span class="chip">Nudge + batching</span><h3 style="margin-top:8px">2 · Timed top-ups, hostel drop</h3><p>90 min before a light meal: "Dinner is ~6g short. Add paneer bhurji (+18g) for ₹70?" All top-ups for a hostel ride <b>one shared trip</b> that lands 10 min before the mess opens, so delivery falls from ₹35 to ₹6–9.</p></div>
+    <div class="card"><span class="chip">Curfew-aware</span><h3 style="margin-top:8px">3 · Beat-the-curfew ordering</h3><p>Students pin their hostel and set its curfew. If tonight's mess looks weak, an alert lands an hour before the last safe order time; restaurants that can't make it are flagged before checkout, not after.</p></div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card tint"><h3>Why Swiggy, not a startup</h3><ul>
+      <li>Restaurants, riders and live ETAs already exist; we only re-time and re-batch them.</li>
+      <li>Hostel batching turns ₹40–70 orders from loss-making into viable trips.</li>
+      <li>Menus give Swiggy a <b>next-day demand signal</b> per hostel that no competitor has.</li></ul></div>
+    <div class="card"><h3>Built on Swiggy MCP (working prototype)</h3><ul>
+      <li><b>search_restaurants</b> for live restaurants around the student's pinned hostel</li>
+      <li><b>search_menu</b> for live protein dishes (eggs, paneer, tikka) as top-up options</li>
+      <li>Read-only, no saved addresses; cart and checkout simulated for the demo</li></ul></div>
+  </div>
+  <div class="insight">One line: Swiggy becomes part of the student's <span>everyday mess meal</span>, not just the weekend treat.</div>
+</section>
+
+<!-- 3. USER JOURNEY -->
+<section class="slide">
+  <div class="bar"></div>
+  <div class="top"><span class="kicker">3 · User journey & experience</span><span class="num">Ananya, women's hostel, 8 PM curfew</span></div>
+  <h1>From mess menu to <em>protein on the plate</em>, before the gate shuts</h1>
+  <p class="sub" style="margin-bottom:16px">Student journey (shown live in our prototype):</p>
+  <div class="flow">
+    <div class="step"><b>Sunday · 1 min</b><span>Uploads the mess menu photo from the WhatsApp group. AI turns it into the week's meals.</span></div>
+    <div class="step"><b>Daily · auto</b><span>App scores each meal. Tonight: aloo matar, roti, rice. ~15g of a 21g target.</span></div>
+    <div class="step"><b>6:00 PM · nudge</b><span>"Dinner is light on protein. Add sprouts chaat +9g, ₹40?" One tap.</span></div>
+    <div class="step"><b>7:20 PM · drop</b><span>Hostel drop with 5 others, ₹6 delivery. Collected at the gate before mess.</span></div>
+    <div class="step"><b>Weak-mess nights</b><span>6:15 PM: "Order by 7:15 to beat your 8 PM curfew." Late restaurants hidden.</span></div>
+  </div>
+  <div class="grid g3">
+    <div class="card"><h3>Restaurant partners</h3><p>Sell standard 100–150g protein portions (bhurji, tikka, boiled eggs, sprouts) prepared in a predictable pre-mess window. Hostel menus forecast tomorrow's demand, so less waste and steadier off-peak orders.</p></div>
+    <div class="card"><h3>Delivery partners</h3><p>One pickup, one gate, many orders. Fixed drop slots (lunch, dinner) replace scattered ₹40 trips. Shorter waits at the gate because the hostel and the time are known in advance.</p></div>
+    <div class="card"><h3>Swiggy teams</h3><p>Campus ops sees slot fill and curfew-safe delivery rates; growth targets nudges by meal gap, not blanket coupons; supply uses menus as a demand forecast per hostel.</p></div>
+  </div>
+  <div class="src">Prototype: live Swiggy Food MCP data (restaurants, dishes), map-pinned hostel with user-set curfew and mess timings, push-style nudges, batched hostel drop, curfew filter. Cart and payment are simulated.</div>
+</section>
+
+<!-- 4. BUSINESS IMPACT -->
+<section class="slide">
+  <div class="bar"></div>
+  <div class="top"><span class="kicker">4 · Business impact</span><span class="num">Illustrative model, to be validated in pilot</span></div>
+  <h1>Small baskets, <em>daily frequency</em>, cheaper trips</h1>
+  <p class="sub">Top-ups turn a weekend-only campus user into a daily one, and batching makes ₹50 baskets profitable to deliver.</p>
+  <div class="grid g2">
+    <div class="card"><h3>Per campus, per month (assumptions in grey)</h3>
+      <table>
+        <tr><td>Hostel students on campus <span style="color:#a8a29e">(assumed)</span></td><td class="r">2,000</td></tr>
+        <tr><td>Adopt Top-Up <span style="color:#a8a29e">(<span class="todo">survey intent [x]%</span>, haircut to 15%)</span></td><td class="r">300</td></tr>
+        <tr><td>Top-ups per adopter per week</td><td class="r">4</td></tr>
+        <tr><td>Average top-up basket</td><td class="r">₹60</td></tr>
+        <tr><td><b>Top-up GMV / month</b></td><td class="r">≈ ₹3.1 L</td></tr>
+        <tr><td>Orders / month (300 × 4 × 4.3)</td><td class="r">≈ 5,160</td></tr>
+        <tr><td>Trips needed at 6 orders per drop</td><td class="r">≈ 860</td></tr>
+        <tr><td>Trips saved vs one rider per order</td><td class="r">≈ 4,300</td></tr>
+      </table></div>
+    <div class="grid" style="gap:14px">
+      <div class="card dark"><h3>Why it pays</h3><ul>
+        <li><b>Frequency:</b> 4 extra orders a week from users who order ~1/week today.</li>
+        <li><b>Unit cost:</b> a ₹35 trip shared by 6 = ~₹6 per order, so small baskets clear cost.</li>
+        <li><b>Retention:</b> a daily habit tied to the mess meal; nudges replace blanket discounts.</li></ul></div>
+      <div class="card"><h3>Ecosystem wins</h3><ul>
+        <li><b>Restaurants:</b> predictable pre-mess demand in a quiet window.</li>
+        <li><b>Riders:</b> more orders per trip and less gate waiting.</li>
+        <li><b>Swiggy:</b> per-hostel demand forecast from menus; curfew-safe delivery cuts cancellations and refunds.</li>
+        <li><b>Scale:</b> 100 campuses × ₹3.1 L ≈ <b>₹37 Cr GMV/year</b> (same assumptions).</li></ul></div>
+    </div>
+  </div>
+  <div class="src">All figures are a planning model, not results. Adoption, frequency and basket size will be replaced with pilot data; 4.3 weeks per month. Batch fee and drop size match the prototype (₹35 trip, ₹5 floor per order).</div>
+</section>
+
+<!-- 5. EXECUTION PLAN -->
+<section class="slide">
+  <div class="bar"></div>
+  <div class="top"><span class="kicker">5 · Execution plan</span><span class="num">Pilot → prove → scale</span></div>
+  <h1>A 4-week, <em>one-campus</em> pilot, then 10, then 100</h1>
+  <div class="tl" style="margin-top:14px">
+    <div class="card phase"><h3>Pilot · weeks 1–4</h3><ul>
+      <li>1 campus, 2 hostels (one with an 8 PM curfew)</li>
+      <li>6–8 restaurants within 2 km list protein portions</li>
+      <li>Menus via upload; lunch + dinner drop slots</li>
+      <li><b>A/B:</b> nudged vs not-nudged students</li></ul></div>
+    <div class="card phase"><h3>Prove · months 2–3</h3><ul>
+      <li>10 campuses across 3 cities</li>
+      <li>Campus ambassadors keep menus current</li>
+      <li>Tie-ups with mess contractors and wardens for official menus and curfew times</li></ul></div>
+    <div class="card phase"><h3>Scale · months 4–12</h3><ul>
+      <li>100 campuses; Protein Pass weekly subscription</li>
+      <li>Menu-based demand forecast feeds rider planning</li>
+      <li>Extend to Instamart staples (curd, eggs, chana)</li></ul></div>
+  </div>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card"><h3>Estimated pilot cost</h3><ul>
+      <li>Rider batch incentives: ~₹40k</li>
+      <li>Launch credits (₹50 × 600 students): ~₹30k</li>
+      <li>Ambassadors and campus activation: ~₹20k</li>
+      <li><b>Total ≈ ₹1 L</b>; product built on existing Swiggy stack</li></ul></div>
+    <div class="card"><h3>Dependencies & risks</h3><ul>
+      <li>Menu accuracy → AI + student corrections</li>
+      <li>Too few orders per drop → minimum-slot rules, merge slots</li>
+      <li>College gate rules → warden tie-up, fixed drop point</li>
+      <li>Protein numbers are estimates → labelled; partner-declared later</li></ul></div>
+    <div class="card tint"><h3>Success metrics (pilot targets)</h3><ul>
+      <li>Nudge → top-up conversion ≥ 8%</li>
+      <li>≥ 5 orders per hostel drop</li>
+      <li>30-day repeat among adopters ≥ 40%</li>
+      <li>≥ 95% of curfew-night orders arrive before curfew</li>
+      <li>Weekly orders per adopter: 1 → 3+</li></ul></div>
+  </div>
+  <div class="insight" style="margin-top:14px">Ask: one campus, four weeks. If students add protein to the mess, <span>Swiggy owns the everyday campus meal.</span></div>
+</section>
+
+</body>
+</html>
