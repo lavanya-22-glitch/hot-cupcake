@@ -18,12 +18,24 @@ import { renderTopUp } from './ui/screens/topup.js';
 import { renderOrders } from './ui/screens/orders.js';
 import { renderInbox } from './ui/screens/inbox.js';
 import { renderProfile } from './ui/screens/profile.js';
+import { renderPlans } from './ui/screens/plans.js';
+import { renderEvent } from './ui/screens/event.js';
+import { renderJoinPage } from './ui/screens/join.js';
+import { renderPools, renderPool, renderMeter, meterFor } from './ui/screens/pools.js';
+import { initIdentity, isGuest, me as identity } from './core/identity.js';
+import { planPoolNudges, planKitNudges } from './domain/poolNudges.js';
+import { isoDate } from './domain/slots.js';
+
+initIdentity();
 
 const SCREENS = {
   home: renderHome, restaurant: renderRestaurant, cart: renderCart, topup: renderTopUp,
   orders: renderOrders, inbox: renderInbox, profile: renderProfile, hostel: renderHostel,
+  plans: renderPlans, e: renderEvent, join: renderJoinPage, pools: renderPools, pool: renderPool, meter: renderMeter,
 };
-const TAB_FOR = { restaurant: 'home', orders: 'cart', hostel: 'profile' };
+const TAB_FOR = { restaurant: 'home', orders: 'pools', hostel: 'profile', e: 'plans', pool: 'pools', meter: 'pools', cart: 'pools', topup: 'home' };
+// Friends only see these pages (plus the pool join flow for an event they are in).
+const GUEST_ROUTES = new Set(['join', 'pool']);
 
 const root = document.getElementById('app');
 const toastHost = document.getElementById('toasts');
@@ -41,16 +53,25 @@ function today(state, date) {
 }
 
 function todaysNudges(state = store.get(), date = now()) {
+  if (isGuest()) return [];
   const t = today(state, date);
-  return planNudges({
-    dateKey: date.toDateString(), day: t.dayKey, hostel: state.profile.hostel,
-    menuDay: t.menuDay, profile: state.profile, topUpItems: cache.topUpItems ?? [],
+  const dateIso = isoDate(date);
+  const p = state.profile;
+  const old = planNudges({
+    dateKey: date.toDateString(), day: t.dayKey, hostel: p.hostel,
+    menuDay: t.menuDay, profile: p, topUpItems: cache.topUpItems ?? [],
   });
+  const pool = planPoolNudges({
+    dateIso, day: t.dayKey, hostel: p.hostel, analysis: meterFor({ now: date, state }),
+    prefs: p.poolPrefs, enabled: p.notifications.pool, pools: state.pools,
+  });
+  const kit = planKitNudges({ dateIso, hostel: p.hostel, exams: p.exams, nowDate: date, enabled: p.notifications.kit });
+  return [...old, ...pool, ...kit];
 }
 
 function showToast(nudge) {
   const toast = h('div', { class: `toast ${nudge.type}`, role: 'status' },
-    h('div', { class: 'toast-app' }, 'Thaali · now'),
+    h('div', { class: 'toast-app' }, 'Campus Plans · now'),
     h('strong', {}, nudge.title),
     h('p', {}, nudge.body),
     nudge.action ? h('button', { class: 'btn small primary', onclick: () => { toast.remove(); navigate(nudge.action.route); } }, nudge.action.label) : null);
@@ -71,10 +92,13 @@ function cartBar() {
 function render() {
   const state = store.get();
   const route = parseRoute();
-  const screen = SCREENS[route.name] ?? renderHome;
+  const guest = isGuest();
+  const allowed = !guest || GUEST_ROUTES.has(route.name);
+  const screen = allowed ? (SCREENS[route.name] ?? renderHome) : () => h('div', { class: 'screen' }, h('div', { class: 'empty' }, h('div', { class: 'empty-title' }, 'Open the link your friend sent')));
   const date = now();
   const ctx = {
     state, route, now: date, catalog, cache, query,
+    me: identity(state.profile),
     hostel: state.profile.hostel,
     today: today(state, date),
     topUpItems: cache.topUpItems,
@@ -89,12 +113,14 @@ function render() {
 
   const scrollY = window.scrollY;
   const sameScreen = root.dataset.route === location.hash;
-  root.replaceChildren(
-    h('main', { class: 'content' }, screen(ctx)),
-    bottomNav(TAB_FOR[route.name] ?? route.name, {
-      cartCount: state.cart.items.reduce((s, l) => s + l.qty, 0),
+  root.classList.toggle('same-screen', sameScreen); // no entrance animation on a refresh
+  root.replaceChildren(...[
+    h('main', { class: guest ? 'content guest-mode' : 'content' }, screen(ctx)),
+    guest ? null : bottomNav(TAB_FOR[route.name] ?? route.name, {
+      cartCount: 0,
       unread: state.inbox.filter((n) => !n.read).length,
-    }));
+    }),
+  ].filter(Boolean));
   root.dataset.route = location.hash;
   window.scrollTo(0, sameScreen ? scrollY : 0);
 }

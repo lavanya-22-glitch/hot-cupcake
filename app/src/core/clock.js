@@ -9,6 +9,13 @@ const emit = () => {
   listeners.forEach((fn) => fn(now()));
 };
 
+// A time jump in one tab applies to the others too.
+window.addEventListener('storage', (e) => {
+  if (e.key !== KEY) return;
+  offset = Number(e.newValue || 0);
+  listeners.forEach((fn) => fn(now()));
+});
+
 export const now = () => new Date(Date.now() + offset);
 export const isShifted = () => offset !== 0;
 
@@ -17,6 +24,12 @@ export function setTimeOfDay(hours, minutes) {
   const target = new Date(real);
   target.setHours(hours, minutes, 0, 0);
   offset = target.getTime() - real.getTime();
+  emit();
+}
+
+// Jump to a specific date and time, for demos that need a particular weekday.
+export function setDateTime(date) {
+  offset = date.getTime() - Date.now();
   emit();
 }
 

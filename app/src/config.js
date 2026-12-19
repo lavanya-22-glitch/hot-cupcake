@@ -3,7 +3,7 @@
 //   catalogProvider 'mock' → bundled sample data (no proxy needed)
 // The app falls back to sample data automatically if the proxy is not running.
 export const APP_CONFIG = {
-  appName: 'Thaali',
+  appName: 'Campus Plans', // working name for the combined prototype
   catalogProvider: 'mcp',
   mcp: {
     endpoint: 'http://localhost:8787/mcp/food',

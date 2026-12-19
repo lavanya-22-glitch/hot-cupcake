@@ -2,6 +2,8 @@
 import { createStore } from './core/store.js';
 import { parseMessMenu } from './domain/messMenu.js';
 import { SAMPLE_MENU_TEXT } from './data/sampleMessMenu.js';
+import { EVENT_DEFAULTS } from './domain/event.js';
+import { newPool } from './domain/pool.js';
 
 const sample = parseMessMenu(SAMPLE_MENU_TEXT).week;
 
@@ -16,14 +18,18 @@ export const INITIAL_STATE = {
       lat: 12.9716,
       lng: 77.5946,
       locationLabel: 'Central Bangalore',
-      curfew: '20:00',
+      curfew: '22:00',
       mealTimes: { breakfast: '07:30', lunch: '12:30', snacks: '17:00', dinner: '19:30' },
     },
     dailyProteinTarget: 60,
     vegOnly: false,
     leadMinutes: 90,
     dislikes: ['Tinda', 'Lauki', 'Cabbage'],
-    notifications: { topup: true, curfew: true },
+    // Protein and menu-based nudges are off by default; pool nudges are the main ones now.
+    notifications: { topup: false, curfew: false, pool: true, kit: true },
+    eventDefaults: { ...EVENT_DEFAULTS },
+    poolPrefs: { hungry: true, patterns: true },
+    exams: [{ id: 'x1', name: 'Algorithms', date: null, time: '09:00' }],
   },
   messMenu: { week: sample, source: 'sample', updatedAt: null },
   cart: { restaurantId: null, restaurantName: '', items: [], delivery: 'standard' },
@@ -31,9 +37,12 @@ export const INITIAL_STATE = {
   inbox: [],
   firedNudges: {},
   slotJoins: {}, // simulated other students per slot id, for the demo
+  events: {},    // shared with other tabs: friends' replies land here
+  pools: {},     // pooled deliveries, created on first write
+  liveOrders: [], // reasons students gave for ordering, feeds the Mess Meter
 };
 
-export const store = createStore(INITIAL_STATE, { key: 'thaali.state', version: 2 });
+export const store = createStore(INITIAL_STATE, { key: 'thaali.state', version: 3 });
 
 export const actions = {
   updateHostel(patch) {
@@ -88,5 +97,29 @@ export const actions = {
   },
   resetNudges() {
     store.update((s) => { s.firedNudges = {}; s.inbox = []; });
+  },
+
+  // ---- Events and pools ----
+  addEvent(ev) {
+    store.update((s) => { s.events[ev.id] = ev; });
+  },
+  mutateEvent(id, fn) {
+    store.update((s) => { const ev = s.events[id]; if (ev) fn(ev, s); });
+  },
+  // Creates the pool on first write, then applies fn to it.
+  mutatePool(spec, fn) {
+    store.update((s) => {
+      s.pools[spec.id] ??= newPool(spec);
+      fn(s.pools[spec.id], s);
+    });
+  },
+  logOrderReason(entry) {
+    store.update((s) => { s.liveOrders.push(entry); });
+  },
+  updateEventDefaults(patch) {
+    store.update((s) => { Object.assign(s.profile.eventDefaults, patch); });
+  },
+  resetEvents() {
+    store.update((s) => { s.events = {}; s.pools = {}; s.liveOrders = []; });
   },
 };

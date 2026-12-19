@@ -18,11 +18,63 @@ export function bottomNav(active, { cartCount, unread }) {
 
   return h('nav', { class: 'bottom-nav', 'aria-label': 'Main' },
     tab('home', '⌂', 'Home'),
-    tab('topup', '◐', 'Mess Top-Up'),
-    tab('cart', '◫', 'Cart', cartCount || null),
+    tab('plans', '▦', 'Plans'),
+    tab('pools', '⛭', 'Pools', cartCount || null),
     tab('inbox', '✉', 'Alerts', unread || null),
     tab('profile', '☺', 'Profile'));
 }
+
+// ---- Shared pieces for plans and pools ----
+
+// A selectable chip: pressed state is visible and announced.
+export const optChip = (label, on, onclick, extra = '') =>
+  h('button', { type: 'button', class: `opt ${on ? 'on' : ''} ${extra}`, 'aria-pressed': String(Boolean(on)), onclick }, label);
+
+export function copyButton(text, label = 'Copy link') {
+  const btn = h('button', { type: 'button', class: 'btn small', onclick: async () => {
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied ✓'; } catch { btn.textContent = 'Copy failed'; }
+    setTimeout(() => { btn.textContent = label; }, 1800);
+  } }, label);
+  return btn;
+}
+
+// Placeholder QR: a pattern drawn from the link, not a scannable code.
+export function qrPlaceholder(seed) {
+  let x = 0;
+  for (const c of String(seed)) x = (Math.imul(x, 31) + c.charCodeAt(0)) >>> 0;
+  const n = 17;
+  let cells = '';
+  for (let r = 0; r < n; r += 1) {
+    for (let c = 0; c < n; c += 1) {
+      x = (Math.imul(x, 1103515245) + 12345) >>> 0;
+      const finder = (r < 5 && c < 5) || (r < 5 && c >= n - 5) || (r >= n - 5 && c < 5);
+      if (finder || (x >> 16) & 1) cells += `<rect x="${c}" y="${r}" width="1" height="1"/>`;
+    }
+  }
+  return h('div', { class: 'qr', role: 'img', 'aria-label': 'Placeholder QR code' },
+    h('div', { html: `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" fill="#1c1917">${cells}</svg>` }),
+    h('small', {}, 'QR placeholder'));
+}
+
+// One row of the settings toggles (events and profile defaults).
+export function settingRow(meta, value, onchange) {
+  if (meta.type === 'bool') {
+    return h('label', { class: 'field toggle' }, h('span', {}, meta.label), h('input', { type: 'checkbox', checked: Boolean(value), onchange: (e) => onchange(e.target.checked) }),
+      meta.hint ? h('small', {}, meta.hint) : null);
+  }
+  if (meta.type === 'number') {
+    return h('label', { class: 'field' }, h('span', {}, meta.label), h('input', { type: 'number', min: meta.min, max: meta.max, value, onchange: (e) => onchange(Math.min(meta.max, Math.max(meta.min, Number(e.target.value) || meta.min))) }),
+      meta.hint ? h('small', {}, meta.hint) : null);
+  }
+  return h('label', { class: 'field' }, h('span', {}, meta.label),
+    h('select', { onchange: (e) => { const opt = meta.options.find(([v]) => String(v) === e.target.value); onchange(opt[0]); } },
+      meta.options.map(([v, l]) => h('option', { value: String(v), selected: String(v) === String(value) }, l))),
+    meta.hint ? h('small', {}, meta.hint) : null);
+}
+
+// Header for the friend's page: it looks like a plain web page, no app chrome.
+export const guestBar = (note = 'Friend view · no app needed') =>
+  h('header', { class: 'guest-bar' }, h('strong', {}, 'Campus Plans'), h('span', { class: 'chip' }, note));
 
 export const vegMark = (veg) => h('span', { class: `veg-mark ${veg ? 'veg' : 'nonveg'}`, title: veg ? 'Veg' : 'Non-veg' });
 

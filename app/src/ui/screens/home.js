@@ -6,6 +6,9 @@ import { MEAL_LABELS, minutesOfDay, toMinutes, formatClock } from '../../domain/
 import { canBeatCurfew, curfewDeadline, nextOpenSlot, batchFeePerOrder } from '../../domain/delivery.js';
 import { messScore, isWeakMess } from '../../domain/proteinGap.js';
 import { navigate } from '../../core/router.js';
+import { habitualDrops, cutoffOf, autoPoolId, poolCount, feeFor } from '../../domain/pool.js';
+import { poolSpec, getPool } from '../../domain/poolSpec.js';
+import { isoDate } from '../../domain/slots.js';
 
 const CRAVINGS = [
   { label: 'Eggs', q: 'egg', emoji: '🥚', hue: 45 },
@@ -39,7 +42,14 @@ export function renderHome(ctx) {
   const analysis = nextMeal ? today.analyses[nextMeal] : null;
   const dinnerScore = messScore(today.analyses.dinner, state.profile.dislikes);
   const lastOrder = hostel.curfew ? curfewDeadline(hostel.curfew, 35) : null;
-  const slot = nextOpenSlot(hostel, nowMin);
+  const nextDrop = habitualDrops(hostel).find((d) => cutoffOf(d.dropMin) > nowMin);
+  let nextPool = null;
+  if (nextDrop) {
+    const spec = poolSpec(state, autoPoolId(isoDate(now), nextDrop.dropMin));
+    const pool = getPool(state, spec);
+    const count = poolCount(pool, nowMin);
+    nextPool = { id: spec.id, dropMin: nextDrop.dropMin, count, fee: feeFor(count + 1) };
+  }
 
   const feed = (cache.restaurants ?? [])
     .map((r) => ({ r, ok: canBeatCurfew(hostel.curfew, r.eta, nowMin) }))
@@ -66,21 +76,15 @@ export function renderHome(ctx) {
 
     // Feature banners (scroll-snap carousel)
     h('div', { class: 'banners', role: 'list' },
-      analysis && analysis.level !== 'none'
-        ? banner('topup', `Mess Top-Up · ${MEAL_LABELS[nextMeal]}`,
-          analysis.level === 'ok' ? `${MEAL_LABELS[nextMeal]} covers your protein today` : `${MEAL_LABELS[nextMeal]} is ~${analysis.gap}g short on protein`,
-          analysis.items.slice(0, 3).join(' · '),
-          analysis.level === 'ok' ? 'See week' : 'Add protein', `topup/${analysis.level === 'ok' ? '' : nextMeal}`,
-          h('div', { class: 'banner-meter' }, proteinMeter(analysis.grams, analysis.target), levelChip(analysis.level, analysis.gap)))
-        : !nextMeal && Object.values(state.messMenu.week).some((d) => Object.values(d).some((m) => m.length))
-          ? banner('topup', 'Mess Top-Up', 'Today\'s mess is done', 'See the week and plan tomorrow\'s protein top-ups.', 'See week', 'topup')
-          : banner('topup', 'Mess Top-Up', 'Add your mess menu', 'We\'ll flag meals that are light on protein.', 'Add menu', 'topup/upload'),
+      banner('plans', 'Plans', 'Plan a treat with friends', 'Share a link, friends tap when they are free, we find the best time and place.', 'New event', 'plans/new'),
+      nextPool ? banner('pool', 'Gate pool', `₹${nextPool.fee} delivery at ${formatClock(nextPool.dropMin)}`,
+        `${nextPool.count} ${nextPool.count === 1 ? 'student is' : 'students are'} ordering for this drop. The fee only goes down as more join.`, 'See pools', `pool/${nextPool.id}`) : null,
+      banner('meter', 'Mess Meter', 'Is today a weak mess day?', 'Learned from what your hostel orders, with no menu upload.', 'See the meter', 'meter'),
       hostel.curfew ? banner(isWeakMess(dinnerScore) ? 'curfew warn' : 'curfew', 'Curfew-aware ordering',
         nowMin <= lastOrder ? `Order by ${formatClock(lastOrder)} tonight` : 'Curfew has passed tonight',
         `${hostel.name} closes at ${formatClock(hostel.curfew)}. We hide what won't make it.`,
         'Only in time', 'home/curfew') : null,
-      slot ? banner('drop', 'Hostel drop', `₹${batchFeePerOrder(6)} delivery for ${MEAL_LABELS[slot.meal].toLowerCase()}`,
-        `One shared trip lands ${formatClock(slot.drop)}. Order by ${formatClock(slot.cutoff)}.`, 'Browse top-ups', `topup/${slot.meal}`) : null),
+      null),
 
     // Craving carousel
     h('section', { class: 'cravings-wrap' },

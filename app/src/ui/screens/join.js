@@ -1,0 +1,181 @@
+// The friend's page. Opened from a link, no app and no login by default.
+// Steps: name + availability -> wait -> "I'm in" -> details -> memory note.
+import { h, rupees } from '../dom.js';
+import { guestBar, optChip } from '../components.js';
+import { actions } from '../../state.js';
+import { navigate } from '../../core/router.js';
+import { updateGuest } from '../../core/identity.js';
+import * as friction from '../../services/friction.js';
+import {
+  WINDOWS, windowCells, dayLabel, hoursOfDay, cellKey, hourLabel, slotLabel,
+} from '../../domain/slots.js';
+import { occasionById, hostNames, repliesOf, quorum, yesIds, hostIds } from '../../domain/event.js';
+import { formatClock } from '../../domain/time.js';
+import { feeFor, cutoffOf } from '../../domain/pool.js';
+
+let draft = { eventId: null, cells: new Set(), curfew: null, expanded: null };
+
+export function renderJoinPage(ctx) {
+  const ev = ctx.state.events[ctx.route.params[0]];
+  if (!ev) {
+    return h('div', { class: 'screen' }, guestBar('Link not found'),
+      h('div', { class: 'guest-card' }, h('b', {}, 'This link is not valid'), h('p', {}, 'Ask your friend to send it again. (In the prototype, events live in this browser only.)')));
+  }
+  const me = ctx.me;
+  const reply = ev.replies[me.id];
+  const o = occasionById(ev.occasion);
+
+  const head = h('div', { class: 'guest-card' },
+    h('div', { class: 'eyebrow' }, `${o.icon} ${o.label}`),
+    h('div', { class: 'lead' }, ev.title),
+    h('div', { class: 'muted' }, `Hosts: ${hostNames(ev).join(', ')}`));
+
+  const body = !me.name || !reply
+    ? replyForm(ctx, ev)
+    : afterReply(ctx, ev, reply);
+
+  return h('div', { class: 'screen guest fade-in' }, guestBar(), head, body);
+}
+
+// ---------- step 1: name and availability ----------
+function replyForm(ctx, ev) {
+  const me = ctx.me;
+  if (draft.eventId !== ev.id) { draft = { eventId: ev.id, cells: new Set(), curfew: null, expanded: null }; friction.cancel(`reply-${ev.id}`); }
+  friction.start(`reply-${ev.id}`);
+
+  if (ev.settings.guestLogin && !me.loggedIn) {
+    return h('div', { class: 'guest-card' },
+      h('b', {}, 'Sign in to reply'),
+      h('p', { class: 'muted' }, 'The host asked for a Swiggy login. (Simulated here.)'),
+      h('button', { class: 'btn primary block', onclick: () => { updateGuest({ loggedIn: true, name: me.name || 'Friend' }); ctx.rerender(); } }, 'Continue with Swiggy'));
+  }
+
+  const toggleWindow = (date, w) => {
+    const cells = windowCells(date, w);
+    const all = cells.every((c) => draft.cells.has(c));
+    cells.forEach((c) => (all ? draft.cells.delete(c) : draft.cells.add(c)));
+    ctx.rerender();
+  };
+  const toggleHour = (date, hh) => {
+    const c = cellKey(date, hh);
+    draft.cells.has(c) ? draft.cells.delete(c) : draft.cells.add(c);
+    ctx.rerender();
+  };
+  const wholeDay = (date) => {
+    const cells = WINDOWS.flatMap((w) => windowCells(date, w));
+    const all = cells.every((c) => draft.cells.has(c));
+    cells.forEach((c) => (all ? draft.cells.delete(c) : draft.cells.add(c)));
+    ctx.rerender();
+  };
+
+  const submit = () => {
+    const name = (me.name || '').trim();
+    if (!name) return;
+    const metrics = friction.stop(`reply-${ev.id}`) ?? { taps: 0, sec: 0 };
+    actions.mutateEvent(ev.id, (e) => {
+      e.replies[me.id] = { id: me.id, name, cells: [...draft.cells], curfew: draft.curfew, at: new Date().toISOString(), metrics };
+    });
+    draft = { eventId: null, cells: new Set(), curfew: null, expanded: null };
+  };
+
+  const days = ev.dates.map((date) => {
+    const some = WINDOWS.some((w) => windowCells(date, w).some((c) => draft.cells.has(c)));
+    return h('div', { class: 'avail-day' },
+      h('div', { class: 'avail-head' }, h('span', {}, dayLabel(date)),
+        h('span', {},
+          h('button', { onclick: () => wholeDay(date) }, 'Free all day'),
+          ' ',
+          h('button', { onclick: () => { draft.expanded = draft.expanded === date ? null : date; ctx.rerender(); } }, draft.expanded === date ? 'Less' : 'Hours'))),
+      h('div', { class: 'win-row' }, WINDOWS.map((w) => {
+        const cells = windowCells(date, w);
+        const n = cells.filter((c) => draft.cells.has(c)).length;
+        const cls = n === cells.length ? 'all' : n ? 'some' : '';
+        return h('button', { class: `win ${cls}`, 'aria-pressed': String(n === cells.length), onclick: () => toggleWindow(date, w) },
+          w.label, h('small', {}, `${hourLabel(w.from)}`));
+      })),
+      draft.expanded === date ? h('div', { class: 'hours' }, hoursOfDay().map((hh) =>
+        h('button', { class: `hour ${draft.cells.has(cellKey(date, hh)) ? 'on' : ''}`, 'aria-pressed': String(draft.cells.has(cellKey(date, hh))), onclick: () => toggleHour(date, hh) }, hourLabel(hh)))) : null,
+      some ? null : null);
+  });
+
+  return h('div', {},
+    h('div', { class: 'guest-card' },
+      h('b', {}, 'Your name'),
+      h('input', { type: 'text', value: me.name ?? '', placeholder: 'So the hosts know it is you', 'aria-label': 'Your name', oninput: (e) => updateGuest({ name: e.target.value }) }),
+      h('b', {}, 'When are you free?'),
+      h('p', { class: 'muted' }, 'Tap the parts of the day you are free. One tap per block.'),
+      days,
+      h('b', { style: { display: 'block', marginTop: '14px' } }, 'Does your hostel gate close early?'),
+      h('div', { class: 'opt-row' },
+        [[null, 'No'], ['21:00', '9 PM'], ['22:00', '10 PM'], ['23:00', '11 PM']].map(([v, l]) => optChip(l, draft.curfew === v, () => { draft.curfew = v; ctx.rerender(); }))),
+      h('p', { class: 'hint' }, 'Only used to avoid plans that make you miss the gate.'),
+      h('button', { class: 'btn primary block', disabled: !(me.name || '').trim() || draft.cells.size === 0, onclick: submit },
+        draft.cells.size === 0 ? 'Pick at least one free block' : (me.name || '').trim() ? 'Send my times' : 'Add your name first')));
+}
+
+// ---------- step 2+: after replying ----------
+function afterReply(ctx, ev, reply) {
+  const me = ctx.me;
+  const mine = ev.confirmations[me.id];
+  const inSlot = ev.slot?.attendeeIds.includes(me.id);
+
+  if (['collecting', 'shortlist'].includes(ev.status)) {
+    return h('div', { class: 'guest-card' },
+      h('b', {}, 'Thanks, your times are in ✓'),
+      h('p', { class: 'muted' }, `${repliesOf(ev).length} friends have replied. The hosts will pick the best time and you will see it here.`),
+      reply.metrics ? h('p', { class: 'hint' }, `Replying took you ${reply.metrics.taps} taps and about ${reply.metrics.sec}s.`) : null,
+      h('button', { class: 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { delete e.replies[me.id]; }) }, 'Change my times'));
+  }
+
+  if (ev.status === 'cancelled') return h('div', { class: 'guest-card' }, h('b', {}, 'This plan was cancelled'));
+
+  const plan = h('div', { class: 'stack' },
+    h('div', { class: 'big', style: { fontWeight: 800, fontSize: '18px' } }, ev.slot ? slotLabel(ev.slot) : ''),
+    ev.place ? h('div', {}, `${ev.place.name}, about ${ev.place.travelMin} min away`) : null,
+    ev.format === 'orderin' ? h('div', {}, `Order in to the main gate at ${formatClock(ev.slot.start * 60)}. Order by ${formatClock(cutoffOf(ev.slot.start * 60))}.`) : null,
+    ev.place ? h('div', { class: 'muted' }, `About ${rupees(ev.place.perHead)} each (estimate). ${hostNames(ev).join(' and ')} ${ev.settings.payMode === 'everyone' ? 'will share the bill with everyone' : hostNames(ev).length > 1 ? 'cover it' : 'covers it'}.`) : null);
+
+  if (!inSlot) {
+    return h('div', { class: 'guest-card' }, h('b', {}, 'A time was picked, and it did not fit your times'),
+      h('p', { class: 'muted' }, 'You are not counted for this one. The hosts can pick another time if many friends cannot make it.'), plan);
+  }
+
+  if (ev.status === 'place') {
+    return h('div', { class: 'guest-card' }, h('b', {}, 'Time picked'), plan, h('p', { class: 'muted' }, 'The hosts are choosing the place. You will get a link to confirm.'));
+  }
+
+  if (ev.status === 'confirming') {
+    return h('div', { class: 'guest-card' }, h('b', {}, 'Are you in?'), plan,
+      h('p', { class: 'muted' }, `${hostIds(ev).length + yesIds(ev).length} confirmed. We book once ${quorum(ev)} are in, so nobody pays for an empty table.`),
+      mine ? h('div', { class: 'hint-card ok' }, mine === 'yes' ? "You're in ✓" : "You said you can't make it")
+        : h('div', { class: 'row-gap' },
+          h('button', { class: 'btn primary', onclick: () => actions.mutateEvent(ev.id, (e) => { e.confirmations[me.id] = 'yes'; }) }, "I'm in"),
+          h('button', { class: 'btn', onclick: () => actions.mutateEvent(ev.id, (e) => { e.confirmations[me.id] = 'no'; }) }, "Can't make it")),
+      mine ? h('button', { class: 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { delete e.confirmations[me.id]; }) }, 'Change my answer') : null);
+  }
+
+  if (ev.status === 'booked') {
+    const going = mine === 'yes' || !ev.settings.confirmStep;
+    return h('div', { class: 'guest-card' }, h('b', {}, 'Booked'), plan,
+      going && ev.format === 'orderin'
+        ? h('div', {},
+          h('p', { class: 'muted' }, ev.cap ? `The hosts cover up to ${rupees(ev.cap)} of your order. The gate fee is about ₹${feeFor(Math.max(1, yesIds(ev).length))}.` : 'Order whatever you like; you pay for your own order.'),
+          h('button', { class: 'btn primary block', onclick: () => navigate(`pool/evt-${ev.id}/join`) }, 'Choose my food'),
+          h('button', { class: 'btn block', onclick: () => navigate(`pool/evt-${ev.id}`) }, 'See the pool'))
+        : going ? h('p', { class: 'muted' }, 'See you there.') : null);
+  }
+
+  // done
+  const myNote = ev.memories.find((m) => m.personId === me.id);
+  let text = myNote?.text ?? '';
+  return h('div', { class: 'guest-card' }, h('b', {}, 'The event is done'), ev.settings.memories ? h('div', {},
+    ev.memories.map((m) => h('div', { class: 'note' }, h('b', {}, m.name), m.text)),
+    h('textarea', { class: 'note-input', maxlength: 140, placeholder: 'One line you want to remember', oninput: (e) => { text = e.target.value; } }, text),
+    h('button', { class: 'btn primary block', onclick: () => {
+      if (!text.trim()) return;
+      actions.mutateEvent(ev.id, (e) => {
+        e.memories = e.memories.filter((m) => m.personId !== me.id);
+        e.memories.push({ personId: me.id, name: me.name, text: text.trim(), at: new Date().toISOString() });
+      });
+    } }, 'Save my note')) : null);
+}
