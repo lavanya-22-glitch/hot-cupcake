@@ -63,27 +63,28 @@ export function renderHome(ctx) {
   });
 
   return h('div', { class: 'screen home fade-in' },
+    h('section', { class: 'home-hero' },
     h('header', { class: 'home-head' },
       h('div', {},
         h('a', { class: 'loc-row', href: '#/hostel', 'aria-label': `Delivering to ${hostel.name}. Change location` },
           icon('pin', 20, 'loc-pin'), h('span', { class: 'loc-name' }, hostel.name), icon('chevronDown', 16)),
         h('div', { class: 'loc-sub' }, `${hostel.locationLabel ?? 'Pinned on map'}${hostel.curfew ? ` · gate closes ${formatClock(hostel.curfew)}` : ''}`)),
       h('a', { class: 'avatar', href: '#/profile', 'aria-label': 'Profile' }, state.profile.name[0])),
-
+    h('h1', { class: 'hero-title' }, 'Order food. Plan together. Pay less at the gate.'),
     h('div', { class: 'home-search-wrap' },
       h('form', { class: 'search', onsubmit: (e) => { e.preventDefault(); ctx.search(e.target.q.value); } },
         icon('search', 18, 's-ic'),
         h('input', { name: 'q', placeholder: 'Search for biryani, pizza, dosa', value: ctx.query ?? '', 'aria-label': 'Search' }),
-        ctx.query ? h('button', { type: 'button', class: 'search-clear', 'aria-label': 'Clear search', onclick: () => ctx.search('') }, icon('x', 18)) : null)),
+        ctx.query ? h('button', { type: 'button', class: 'search-clear', 'aria-label': 'Clear search', onclick: () => ctx.search('') }, icon('x', 18)) : null))),
 
     ctx.query ? null : h('div', { class: 'features', role: 'list' },
       featureCard({ photo: 'friendsDinner', tag: 'Plans', tagIcon: 'users', title: 'Plan a get-together',
-        body: 'Share one link. Friends tap when they are free, and we find the best time and place.', cta: 'Start a plan', route: 'plans/new' }),
+        body: 'One link. Friends tap when they are free, and we find the best time and place.', cta: 'Start a plan', route: 'plans/new' }),
       featureCard({ photo: 'delivery', tag: 'Gate drops', tagIcon: 'drop',
         title: nextDrop ? `Delivery at ₹${feeFor(nextDrop.count + 1)} to your gate` : 'Shared delivery to your gate',
-        body: 'Orders for the same gate and time ride together. The fee you see can only go down.', cta: 'See today\'s drops', route: 'pools' }),
+        body: 'Orders to the same gate ride together. Your fee can only go down.', cta: 'See today\'s drops', route: 'pools' }),
       featureCard({ photo: 'lecture', tag: 'Exam week', tagIcon: 'moon', title: 'Night kit before the gate closes',
-        body: 'Noodles, chai and snacks delivered ahead of curfew, so you can keep studying.',
+        body: 'Noodles, chai and snacks, delivered before curfew.',
         cta: 'See the kit', route: eveningDrop ? `pool/${eveningDrop.spec.id}/join/kit` : 'pools' })),
 
     ctx.query ? null : h('section', {},

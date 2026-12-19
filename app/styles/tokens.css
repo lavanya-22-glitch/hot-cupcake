@@ -1,11 +1,11 @@
 /* Design tokens, following the Swiggy design brief: orange thread, charcoal text,
    soft 8-16px rounding, light and dark themes. Components only use these variables. */
 :root {
-  --brand: #f64d04;
-  --brand-strong: #d93f00;
-  --brand-soft: #ffeee6;
-  --brand-grad: linear-gradient(135deg, #f64d04 0%, #ff6a0d 65%, #ff9a1f 130%);
-  --brand-shadow: rgb(246 77 4 / .30);
+  --brand: #ff5200;
+  --brand-strong: #e04600;
+  --brand-soft: #fff0e8;
+  --brand-grad: #ff5200;
+  --brand-shadow: rgb(255 82 0 / .28);
   --accent: #f3c334;
   --accent-soft: #fff8dc;
   --danger: #d93f3f;
@@ -32,7 +32,7 @@
   --radius-sm: 8px;
   --shadow: 0 2px 6px rgb(40 44 63 / .05), 0 10px 28px rgb(40 44 63 / .08);
   --shadow-sm: 0 1px 3px rgb(40 44 63 / .08);
-  --font: "Basis Grotesque Pro", "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: "Gilroy", "Urbanist", "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   --nav-h: 62px;
   --head-h: 72px;
   color-scheme: light;

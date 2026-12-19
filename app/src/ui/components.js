@@ -168,12 +168,12 @@ export const secHead = (title, action) => h('div', { class: 'sec-head' }, h('h2'
 // A large photo card for the features this app adds to Swiggy.
 export function featureCard({ photo, tag, tagIcon, title, body, cta, route }) {
   return h('button', { class: 'feature', onclick: () => navigate(route) },
-    photoEl(photo, { w: 900, lazy: false }),
-    h('div', { class: 'feature-body' },
+    h('div', { class: 'feature-text' },
       h('span', { class: 'tag' }, icon(tagIcon, 13), tag),
       h('h3', {}, title),
       h('p', {}, body),
-      h('span', { class: 'go' }, cta, icon('arrowRight', 14))));
+      h('span', { class: 'go' }, h('i', {}, icon('arrowRight', 16)), cta)),
+    h('div', { class: 'feature-photo' }, photoEl(photo, { w: 400, lazy: false })));
 }
 
 // A small inline note box with an icon.
