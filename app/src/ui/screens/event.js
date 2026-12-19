@@ -1,7 +1,7 @@
 // Host dashboard for one event. The screen follows the event's stage:
 // collecting -> shortlist -> place -> confirming -> booked -> done.
 import { h, rupees } from '../dom.js';
-import { topBar, section, optChip, copyButton, qrPlaceholder, note } from '../components.js';
+import { topBar, section, optChip, copyButton, qrPlaceholder, shareRow, note } from '../components.js';
 import { icon } from '../icons.js';
 import { photoEl } from '../../data/images.js';
 import { actions } from '../../state.js';
@@ -9,18 +9,19 @@ import { navigate } from '../../core/router.js';
 import { guestLink } from '../../core/identity.js';
 import { FRIENDS, demoReply } from '../../data/friends.js';
 import { RESTAURANTS } from '../../data/mockCatalog.js';
-import { bestSlots, slotLabel, rangeLabel, hourLabel, isoDate, dayLabel } from '../../domain/slots.js';
+import { bestSlots, evaluateSlot, slotLabel, rangeLabel, hourLabel, hoursOfDay, isoDate, dayLabel } from '../../domain/slots.js';
 import {
   occasionById, STATUS_LABELS, hostIds, hostNames, repliesOf, deadlineMs, canCloseEarly, formatFor,
-  formatReason, yesIds, headcount, quorum, amountHostsOwe, sharesFor, estimateDineout,
+  formatReason, yesIds, headcount, quorum, amountHostsOwe, sharesFor, estimateDineout, coverOf, coverText, coveredAmount,
 } from '../../domain/event.js';
 import { searchPlaces, label as dineoutLabel } from '../../services/dineout.js';
 import { checkCustom } from '../../domain/split.js';
 import { feeFor, cutoffOf, GATE, poolCount } from '../../domain/pool.js';
 import { poolSpec, getPool, nowMinFor } from '../../domain/poolSpec.js';
+import { startGroupOrder } from './pools.js';
 import { formatClock, minutesOfDay } from '../../domain/time.js';
 
-const ui = { budget: 400 };
+const ui = { budget: 400, invite: {}, custom: null, confirmDelete: null };
 const placeImg = (url) => { const img = h('img', { src: url, alt: '', loading: 'lazy' }); img.addEventListener('error', () => img.remove()); return img; };
 
 const left = (ms) => {
@@ -30,11 +31,20 @@ const left = (ms) => {
 };
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
+const STEPS = [['collecting', 'Replies'], ['shortlist', 'Time'], ['place', 'Place'], ['confirming', 'Confirm'], ['booked', 'Booked']];
+function stepper(ev) {
+  if (ev.status === 'cancelled') return null;
+  const at = ev.status === 'done' ? STEPS.length : STEPS.findIndex(([k]) => k === ev.status);
+  return h('ol', { class: 'stepper-bar', 'aria-label': 'Progress' }, STEPS.map(([k, l], i) =>
+    h('li', { class: i < at ? 'done' : i === at ? 'now' : '' }, h('i', {}, i < at ? icon('check', 12) : String(i + 1)), l)));
+}
+
 export function renderEvent(ctx) {
   const ev = ctx.state.events[ctx.route.params[0]];
   if (!ev) {
     return h('div', { class: 'screen' }, topBar({ title: 'Event', back: true }),
-      h('div', { class: 'empty' }, h('div', { class: 'empty-title' }, 'Event not found'), h('p', {}, 'It may have been reset.')));
+      h('div', { class: 'empty' }, h('div', { class: 'empty-title' }, 'Event not found'), h('p', {}, 'It may have been deleted.'),
+        h('button', { class: 'btn', onclick: () => navigate('plans') }, 'Back to Plans')));
   }
   const o = occasionById(ev.occasion);
   const stages = { collecting, shortlist, place, confirming, booked, done, cancelled };
@@ -47,27 +57,32 @@ export function renderEvent(ctx) {
       h('div', { class: 'lead' }, ev.title),
       h('div', { class: 'meta' }, icon('clock', 14), ev.slot ? slotLabel(ev.slot) : `Between ${dayLabel(ev.dates[0])} and ${dayLabel(ev.dates[ev.dates.length - 1])}`),
       h('div', { class: 'meta' }, icon('users', 14), `Hosts: ${hostNames(ev).join(', ')}`)),
+    stepper(ev),
     h('div', { class: 'event-grid' },
       h('div', { class: 'main-col' },
         ctx.route.params[1] === 'share' && ev.status === 'collecting' ? sharePanel(ev) : null,
         (stages[ev.status] ?? collecting)(ctx, ev)),
       h('aside', { class: 'side' },
         ev.status === 'cancelled' ? null : linkSection(ev),
-        frictionCard(ev))));
+        ['cancelled', 'done'].includes(ev.status) ? null : cohostSection(ctx, ev),
+        frictionCard(ev),
+        manageSection(ctx, ev))));
 }
 
 // ---------- link and sharing ----------
 const linkOf = (ev) => guestLink(`join/${ev.id}`);
+const cohostLinkOf = (ev) => guestLink(`cohost/${ev.id}/${ev.cohostToken}`);
 
 function sharePanel(ev) {
   const c = ev.metrics.create;
   return section('Your link is ready',
     h('div', { class: 'share-row' },
       h('div', { class: 'stack', style: { flex: 1 } },
-        h('div', { class: 'link-box' }, h('code', {}, linkOf(ev)), copyButton(linkOf(ev))),
+        h('div', { class: 'link-box' }, h('code', {}, linkOf(ev))),
+        shareRow(linkOf(ev), `Free for ${ev.title}? Tap when you can make it, no login needed:`),
         h('button', { class: 'btn small', onclick: () => window.open(linkOf(ev), '_blank') }, 'Open the friend view in a new tab')),
       qrPlaceholder(linkOf(ev))),
-    h('p', { class: 'hint' }, 'Post it in your group chat. Friends need no login to reply. In production this is a short Swiggy link; ?as=guest is a prototype switch.'),
+    h('p', { class: 'hint' }, 'Post it in your group chat or let people scan the code. Friends need no login to reply. In production this is a short Swiggy link; ?as=guest is a prototype switch.'),
     c ? h('p', { class: 'hint' }, `Created in ${plural(c.taps, 'tap')} and ${c.sec}s.`) : null);
 }
 
@@ -76,6 +91,7 @@ function linkSection(ev) {
     h('h3', {}, 'Friend link'),
     h('div', { class: 'link-box' }, h('code', {}, linkOf(ev)), copyButton(linkOf(ev))),
     h('div', { class: 'row-gap' },
+      h('a', { class: 'btn small wa', href: `https://wa.me/?text=${encodeURIComponent(`Free for ${ev.title}? Tap when you can make it: ${linkOf(ev)}`)}`, target: '_blank', rel: 'noopener' }, icon('share', 14), 'WhatsApp'),
       h('button', { class: 'btn small', onclick: () => window.open(linkOf(ev), '_blank') }, 'Open friend view'),
       ev.status === 'collecting'
         ? h('button', { class: 'btn small', onclick: () => actions.mutateEvent(ev.id, (e) => {
@@ -85,6 +101,44 @@ function linkSection(ev) {
         }) }, 'Add 4 demo replies') : null));
 }
 
+// Co-hosts join by link or QR. They are not picked by name when the event is made.
+function cohostSection(ctx, ev) {
+  const url = cohostLinkOf(ev);
+  const open = ui.invite[ev.id];
+  const full = ev.cohosts.length >= 3;
+  const demoPick = FRIENDS.find((f) => !hostIds(ev).includes(f.id));
+  return h('div', { class: 'demo-tools cohost' },
+    h('h3', {}, 'Co-hosts'),
+    h('p', { class: 'hint', style: { margin: '0 0 8px' } }, 'Co-hosts split the bill and can reach the same plan. They join with a link, so you can add them at any point.'),
+    h('div', { class: 'who' },
+      h('span', { class: 'chip brand' }, `${ev.hostName} (you)`),
+      ev.cohosts.map((c) => h('span', { class: 'chip' }, c.name,
+        h('button', { class: 'chip-x', 'aria-label': `Remove ${c.name}`, onclick: () => actions.removeCohost(ev.id, c.id) }, icon('x', 12))))),
+    open ? h('div', { class: 'invite-box' },
+      h('div', { class: 'share-row' },
+        h('div', { class: 'stack', style: { flex: 1, minWidth: 0 } },
+          h('div', { class: 'link-box' }, h('code', {}, url)),
+          shareRow(url, `Co-host ${ev.title} with me on Campus. Tap to accept:`)),
+        qrPlaceholder(url)),
+      h('div', { class: 'row-gap' },
+        h('button', { class: 'btn small', onclick: () => window.open(url, '_blank') }, 'Open invite as the co-host'),
+        demoPick ? h('button', { class: 'btn small', onclick: () => actions.addCohost(ev.id, demoPick) }, `Add ${demoPick.name} (demo)`) : null,
+        h('button', { class: 'btn small', onclick: () => { ui.invite[ev.id] = false; ctx.rerender(); } }, 'Close'))) : null,
+    open ? null : h('button', { class: 'btn small', disabled: full, onclick: () => { ui.invite[ev.id] = true; ctx.rerender(); } }, icon('plus', 14), full ? 'Co-host limit reached' : 'Invite a co-host'));
+}
+
+function manageSection(ctx, ev) {
+  const armed = ui.confirmDelete === ev.id;
+  return h('div', { class: 'demo-tools manage' },
+    h('h3', {}, 'Manage'),
+    h('button', { class: `btn small ${armed ? 'danger' : ''}`, onclick: () => {
+      if (!armed) { ui.confirmDelete = ev.id; setTimeout(() => { if (ui.confirmDelete === ev.id) { ui.confirmDelete = null; ctx.rerender(); } }, 4000); ctx.rerender(); return; }
+      ui.confirmDelete = null;
+      actions.deleteEvent(ev.id);
+      navigate('plans');
+    } }, icon('x', 14), armed ? 'Tap again to delete for good' : 'Delete this event'),
+    h('p', { class: 'hint', style: { margin: '8px 0 0' } }, 'Deleting removes the event, replies and any batch tied to it for everyone. Friends who open the link will see it is gone.'));
+}
 // ---------- stage: collecting ----------
 function collecting(ctx, ev) {
   const replies = repliesOf(ev);
@@ -100,38 +154,98 @@ function collecting(ctx, ev) {
         : h('p', { class: 'hint' }, 'No replies yet. Share the link above.'),
       early ? note('ok', 'Most friends have replied. You can close early and see the best times.') : null,
       msLeft <= 0 ? note('info', 'The reply deadline has passed. Close and see the best times.') : null,
-      h('button', { class: 'btn primary block', disabled: !replies.length, onclick: () => shortlistNow(ctx, ev) },
-        replies.length ? `See the best times (${plural(replies.length, 'reply')})` : 'Waiting for the first reply'),
-      h('p', { class: 'hint' }, 'Nudge the group by sharing the link again; nobody needs to install anything.')));
+      h('button', { class: 'btn primary block', disabled: !replies.length, onclick: () => planForMe(ctx, ev) },
+        icon('sparkle', 16), replies.length ? 'Plan it for me' : 'Waiting for the first reply'),
+      h('p', { class: 'hint' }, 'One tap picks the best time and a good place, then asks friends to confirm. You can change anything after.'),
+      h('div', { class: 'row-gap' },
+        h('button', { class: 'btn', disabled: !replies.length, onclick: () => shortlistNow(ctx, ev) }, `See the best times${replies.length ? ` (${plural(replies.length, 'reply')})` : ''}`),
+        h('button', { class: 'btn', onclick: () => shortlistNow(ctx, ev) }, 'Set the time myself'))));
 }
 
-function shortlistNow(ctx, ev) {
-  const slots = bestSlots({
+function slotsFor(ctx, ev) {
+  return bestSlots({
     dates: ev.dates, durationHours: ev.settings.durationHours, preference: ev.preference,
     replies: repliesOf(ev), hostIds: hostIds(ev), returnBufferMin: 30,
     earliest: { date: isoDate(ctx.now), minute: minutesOfDay(ctx.now) + 90 },
   });
+}
+
+function shortlistNow(ctx, ev) {
+  const slots = slotsFor(ctx, ev);
   actions.mutateEvent(ev.id, (e) => { e.shortlist = slots; e.status = 'shortlist'; });
+}
+
+// A time the host typed in. Everyone who replied is asked, even if their times did not fit.
+function useSlot(e, slot, custom) {
+  const invited = custom ? Object.keys(e.replies) : null;
+  e.slot = invited ? { ...slot, invitedIds: invited } : slot;
+  e.format = formatFor(e, e.slot);
+  e.status = 'place';
+}
+
+// One tap: best time, the right format, a table that fits (or an order-in batch), then confirm.
+function planForMe(ctx, ev) {
+  const slot = slotsFor(ctx, ev)[0];
+  if (!slot) { shortlistNow(ctx, ev); return; }
+  const people = hostIds(ev).length + slot.attendeeIds.length;
+  actions.mutateEvent(ev.id, (e) => {
+    useSlot(e, slot, false);
+    if (e.format === 'dineout') {
+      const hit = searchPlaces({ people, budgetPerHead: ui.budget, date: slot.date, startHour: slot.start }).find((r) => r.available && r.fits)
+        ?? searchPlaces({ people, budgetPerHead: 600, date: slot.date, startHour: slot.start }).find((r) => r.available);
+      if (!hit) return; // nothing free: stay on the place step
+      applyPlace(e, hit, 'free', people, slot);
+    } else {
+      e.poolId = `evt-${e.id}`;
+      e.place = null;
+      e.status = e.settings.confirmStep ? 'confirming' : 'booked';
+      if (e.status === 'booked') finishBooking(e);
+    }
+  });
 }
 
 // ---------- stage: shortlist ----------
 function shortlist(ctx, ev) {
   const base = hostIds(ev).length;
   const all = repliesOf(ev).length + base;
-  return section('Best times',
-    ev.shortlist.length === 0
-      ? h('div', {}, note('warn', 'No time works for anyone yet. Wait for more replies or widen the days.'),
-        h('button', { class: 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { e.status = 'collecting'; }) }, 'Back to collecting replies'))
-      : h('div', {},
-        ev.shortlist.map((s, i) => h('div', { class: `slot-card ${i === 0 ? 'best' : ''}` },
-          h('div', { class: 'row-between' }, h('div', { class: 'big' }, slotLabel(s)), i === 0 ? h('span', { class: 'chip ok' }, 'Best') : null),
+  return h('div', {},
+    section('Suggested times',
+      h('p', { class: 'hint', style: { marginTop: 0 } }, 'Ranked by how many friends can come. Or set your own time below.'),
+      ev.shortlist.length === 0
+        ? note('warn', 'No time works for anyone yet. Wait for more replies, or set your own time.')
+        : ev.shortlist.map((s, i) => h('div', { class: `slot-card ${i === 0 ? 'best' : ''}` },
+          h('div', { class: 'row-between' }, h('div', { class: 'big' }, slotLabel(s)), i === 0 ? h('span', { class: 'chip ok' }, 'Best') : h('span', { class: 'chip' }, 'Suggested')),
           h('div', { class: 'count' }, icon('users', 15), `${s.attendeeIds.length + base} of ${all} can make it`),
           s.missing.length
             ? h('div', { class: 'miss' }, `Can't: ${s.missing.map((m) => `${m.name}${m.reason === 'curfew' ? ' (gate closes)' : ''}`).join(', ')}`)
             : h('div', { class: 'miss' }, 'Everyone who replied can come'),
           h('div', { class: 'miss' }, formatReason(ev, s)),
-          h('button', { class: i === 0 ? 'btn primary block' : 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { e.slot = s; e.format = formatFor(e, s); e.status = 'place'; }) }, 'Pick this time'))),
-        h('button', { class: 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { e.status = 'collecting'; }) }, 'Wait for more replies')));
+          h('button', { class: i === 0 ? 'btn primary block' : 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => useSlot(e, s, false)) }, 'Pick this time'))),
+      ev.shortlist.length ? h('button', { class: 'btn primary block', onclick: () => planForMe(ctx, ev) }, icon('sparkle', 16), 'Plan it for me: best time and a place') : null,
+      h('button', { class: 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { e.status = 'collecting'; }) }, 'Wait for more replies')),
+    customTime(ctx, ev, base, all));
+}
+
+function customTime(ctx, ev, base, all) {
+  ui.custom = ui.custom?.eventId === ev.id ? ui.custom : { eventId: ev.id, date: ev.dates[0], start: ev.preference === 'lunch' ? 13 : 19, hours: ev.settings.durationHours };
+  const c = ui.custom;
+  const set = (patch) => { Object.assign(c, patch); ctx.rerender(); };
+  const slot = evaluateSlot({ date: c.date, start: c.start, durationHours: c.hours, replies: repliesOf(ev), hostIds: hostIds(ev) });
+  const free = slot.attendeeIds.length + base;
+  const hours = hoursOfDay().filter((hh) => hh + c.hours <= 22);
+  return section('Choose your own time',
+    h('div', { class: 'time-pick' },
+      h('label', { class: 'field' }, h('span', {}, 'Day'),
+        h('select', { onchange: (e) => set({ date: e.target.value }) }, ev.dates.map((d) => h('option', { value: d, selected: d === c.date }, dayLabel(d))))),
+      h('label', { class: 'field' }, h('span', {}, 'Starts at'),
+        h('select', { onchange: (e) => set({ start: Number(e.target.value) }) }, hours.map((hh) => h('option', { value: hh, selected: hh === c.start }, hourLabel(hh)))))),
+    h('div', { class: 'opt-row' }, [2, 3, 4].map((n) => optChip(`${n} hours`, c.hours === n, () => set({ hours: n, start: Math.min(c.start, 22 - n) })))),
+    h('div', { class: 'slot-card' },
+      h('div', { class: 'big' }, `${dayLabel(c.date)} · ${rangeLabel(slot.start, slot.end)}`),
+      h('div', { class: 'count' }, icon('users', 15), repliesOf(ev).length ? `${free} of ${all} look free` : 'Nobody has replied yet'),
+      slot.missing.length ? h('div', { class: 'miss' }, `May not make it: ${slot.missing.map((m) => m.name).join(', ')}. They are still asked.`) : null,
+      h('div', { class: 'miss' }, formatReason(ev, slot)),
+      h('button', { class: 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => useSlot(e, slot, true)) }, 'Use this time')));
 }
 
 // ---------- stage: place ----------
@@ -148,20 +262,20 @@ function place(ctx, ev) {
     ev.format === 'dineout' ? dineoutPicker(ctx, ev, people) : orderInSetup(ctx, ev));
 }
 
+function applyPlace(e, r, dealKey, people, slot) {
+  const est = dealKey === 'pack' ? r.pack : r.free;
+  e.place = {
+    id: r.place.id, name: r.place.name, cuisine: r.place.cuisine, dealId: est.deal.id, dealTitle: est.deal.title,
+    isFree: est.deal.isFree, perHead: est.perHead, people, total: est.total, hour: slot.start, travelMin: r.place.travelMin,
+  };
+  e.status = e.settings.confirmStep ? 'confirming' : 'booked';
+  if (e.status === 'booked') finishBooking(e);
+}
+
 function dineoutPicker(ctx, ev, people) {
   const slot = ev.slot;
   const results = searchPlaces({ people, budgetPerHead: ui.budget, date: slot.date, startHour: slot.start });
-  const choose = (r, dealKey) => {
-    const est = dealKey === 'pack' ? r.pack : r.free;
-    actions.mutateEvent(ev.id, (e) => {
-      e.place = {
-        id: r.place.id, name: r.place.name, cuisine: r.place.cuisine, dealId: est.deal.id, dealTitle: est.deal.title,
-        isFree: est.deal.isFree, perHead: est.perHead, people, total: est.total, hour: slot.start, travelMin: r.place.travelMin,
-      };
-      e.status = e.settings.confirmStep ? 'confirming' : 'booked';
-      if (e.status === 'booked') finishBooking(e);
-    });
-  };
+  const choose = (r, dealKey) => actions.mutateEvent(ev.id, (e) => applyPlace(e, r, dealKey, people, slot));
   return section(`Dine-out places for ${people} people`,
     h('div', { class: 'progress-label' }, h('span', {}, 'Budget per head'), h('span', {}, rupees(ui.budget))),
     h('div', { class: 'opt-row' }, [250, 400, 600].map((b) => optChip(rupees(b), ui.budget === b, () => { ui.budget = b; ctx.rerender(); }))),
@@ -186,10 +300,48 @@ function dineoutPicker(ctx, ev, people) {
     h('p', { class: 'hint' }, dineoutLabel));
 }
 
+// Who pays for friends' orders. The host can change this at any time, even while friends are ordering.
+function coverEditor(ctx, ev) {
+  const c = coverOf(ev);
+  const set = (patch) => actions.mutateEvent(ev.id, (e) => { e.cover = { ...coverOf(e), ...patch }; delete e.cap; });
+  return h('div', { class: 'cover-editor' },
+    h('div', { class: 'q-label' }, 'Who pays for friends\' orders?'),
+    h('div', { class: 'opt-row' },
+      optChip('Everyone pays their own', c.mode === 'own', () => set({ mode: 'own' })),
+      optChip('I cover up to a limit', c.mode === 'cap', () => set({ mode: 'cap' })),
+      optChip('I cover everything', c.mode === 'all', () => set({ mode: 'all' }))),
+    c.mode === 'cap' ? h('div', {},
+      h('div', { class: 'opt-row' }, [150, 250, 350, 500].map((v) => optChip(rupees(v), c.cap === v, () => set({ cap: v }))),
+        h('label', { class: 'cap-input' }, 'Or type', h('input', { type: 'number', min: 50, max: 5000, step: 10, value: c.cap, 'aria-label': 'Limit per friend in rupees',
+          onchange: (e) => set({ cap: Math.max(0, Number(e.target.value) || 0) }) }))),
+      h('p', { class: 'hint' }, `Friends pay anything above ${rupees(c.cap)} of their own order.`)) : null,
+    c.mode === 'all' ? h('p', { class: 'hint' }, 'Friends can order anything they like and the hosts pay for it. A limit keeps the bill predictable.') : null,
+    c.mode === 'own' ? h('p', { class: 'hint' }, 'Nothing is covered. Everyone pays for what they order, plus their share of the delivery.') : null,
+    h('p', { class: 'hint' }, 'You can change this any time, even while friends are ordering.'));
+}
+
+// When it arrives and who places the orders. Changeable any time.
+function orderModeEditor(ctx, ev) {
+  const dropMin = ev.slot.start * 60;
+  const upd = (patch) => actions.mutateEvent(ev.id, (e) => Object.assign(e, patch));
+  return h('div', {},
+    h('div', { class: 'q-label' }, 'When should it arrive?'),
+    h('div', { class: 'opt-row' },
+      optChip(`Shared batch at ${formatClock(dropMin)}`, ev.delivery !== 'now', () => upd({ delivery: 'batch' })),
+      optChip('Order right now', ev.delivery === 'now', () => upd({ delivery: 'now' }))),
+    h('p', { class: 'hint' }, ev.delivery === 'now'
+      ? 'Friends can order straight away. Each order is delivered the normal way, ₹35 delivery each.'
+      : `Cheaper: one rider for the whole batch, and the fee falls as more friends order. Orders close at ${formatClock(cutoffOf(dropMin))}.`),
+    h('div', { class: 'q-label' }, 'Who places the orders?'),
+    h('div', { class: 'opt-row' },
+      optChip('Everyone from their phone', ev.orderBy !== 'common', () => upd({ orderBy: 'phones' })),
+      optChip('I order for everyone', ev.orderBy === 'common', () => upd({ orderBy: 'common' }))),
+    h('p', { class: 'hint' }, ev.orderBy === 'common'
+      ? 'You pick the food in one common order. The hosts pay for it.'
+      : 'Each friend picks their own food from their phone.'));
+}
+
 function orderInSetup(ctx, ev) {
-  const slot = ev.slot;
-  const dropMin = slot.start * 60;
-  const setCap = (v) => actions.mutateEvent(ev.id, (e) => { e.cap = v; });
   const go = () => actions.mutateEvent(ev.id, (e) => {
     e.poolId = `evt-${e.id}`;
     e.place = null;
@@ -197,18 +349,15 @@ function orderInSetup(ctx, ev) {
     if (e.status === 'booked') finishBooking(e);
   });
   return section('Order in to the gate',
-    h('p', {}, `Everyone orders from any restaurant and the orders arrive together at the ${GATE.name} at ${formatClock(dropMin)}. Orders close at ${formatClock(cutoffOf(dropMin))}.`),
-    h('div', { class: 'progress-label' }, h('span', {}, 'You cover each friend up to'), h('span', {}, ev.cap ? rupees(ev.cap) : 'No cap')),
-    h('div', { class: 'opt-row' },
-      [150, 250, 350].map((v) => optChip(rupees(v), ev.cap === v, () => setCap(v))),
-      optChip('No cap', ev.cap === null, () => setCap(null))),
-    h('p', { class: 'hint' }, ev.cap ? 'Friends pay anything above the cap and their own delivery fee.' : 'Each friend pays for their own order.'),
-    h('button', { class: 'btn primary block', onclick: go }, 'Set up order-in'));
+    h('p', {}, `Everyone eats where they are and the food comes to the ${GATE.name}.`),
+    orderModeEditor(ctx, ev),
+    ev.orderBy === 'common' ? null : coverEditor(ctx, ev),
+    h('button', { class: 'btn primary block', onclick: go }, 'Continue'));
 }
 
 // ---------- stage: confirming ----------
 function confirming(ctx, ev) {
-  const attendees = repliesOf(ev).filter((r) => ev.slot.attendeeIds.includes(r.id));
+  const attendees = repliesOf(ev).filter((r) => (ev.slot.invitedIds ?? ev.slot.attendeeIds).includes(r.id));
   const yes = yesIds(ev).length;
   const q = quorum(ev);
   const have = hostIds(ev).length + yes;
@@ -226,7 +375,8 @@ function confirming(ctx, ev) {
         return h('span', { class: `chip ${v === 'yes' ? 'ok' : v === 'no' ? 'high' : ''}` }, `${r.name} · ${v === 'yes' ? 'in' : v === 'no' ? "can't" : 'waiting'}`);
       })),
       h('button', { class: 'btn primary green block', disabled: blocked, onclick: () => actions.mutateEvent(ev.id, finishBooking) },
-        blocked ? `Need ${plural(needMore, 'more confirmation')}` : orderIn ? 'Open the pool' : 'Book the table (simulated)'),
+        blocked ? `Need ${plural(needMore, 'more confirmation')}` : orderIn ? 'Start ordering' : 'Book the table (simulated)'),
+      orderIn && ev.orderBy !== 'common' ? coverEditor(ctx, ev) : null,
       h('button', { class: 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { e.status = 'cancelled'; }) }, 'Cancel (nothing is booked yet)'),
       h('p', { class: 'hint' }, 'We book only after enough friends confirm, because the booking cannot be changed once made.')),
     waiting.length ? h('div', { class: 'demo-tools' }, h('h3', {}, 'Demo'),
@@ -249,8 +399,8 @@ function planSummary(ev) {
     lines.push(h('div', {}, `${ev.place.name} · ${ev.place.dealTitle}`),
       h('div', { class: 'muted' }, `About ${rupees(ev.place.perHead)} each, ${rupees(ev.place.total)} for ${ev.place.people} (estimate)`));
   } else {
-    lines.push(h('div', {}, `Order in to the ${GATE.name}, drop ${formatClock(ev.slot.start * 60)}`),
-      h('div', { class: 'muted' }, ev.cap ? `Hosts cover each friend up to ${rupees(ev.cap)}` : 'Each friend pays for their own order'));
+    lines.push(h('div', {}, ev.delivery === 'now' ? `Order in to the ${GATE.name}, ordering open now` : `Order in to the ${GATE.name}, batch at ${formatClock(ev.slot.start * 60)}`),
+      h('div', { class: 'muted' }, ev.orderBy === 'common' ? 'The hosts place one common order for everyone' : coverText(ev)));
   }
   return h('div', { class: 'stack', style: { marginBottom: '10px' } }, lines);
 }
@@ -273,17 +423,15 @@ function booked(ctx, ev) {
   return h('div', {},
     section('Booked',
       note('ok', orderIn
-        ? `The gate drop is open until ${formatClock(cutoffOf(ev.slot.start * 60))}. Friends join with their own order.`
+        ? (ev.delivery === 'now' ? 'Ordering is open now.' : `The batch is open until ${formatClock(cutoffOf(ev.slot.start * 60))}.`)
         : `Table booked (simulated). Reference ${ev.booking.ref}. Friends are told the time and place.`),
       planSummary(ev),
-      orderIn ? h('div', { class: 'stack' },
-        h('div', {}, `${plural(pool.members.length, 'friend')} ordered so far; pool fee now ₹${feeFor(pool.members.length || 1)} each`),
-        h('button', { class: 'btn block', onclick: () => navigate(`pool/${spec.id}`) }, 'Open the pool')) : null),
+      orderIn ? orderInPanel(ctx, ev, spec, pool) : null),
 
     section('Money',
       h('div', { class: 'opt-row' }, modes.map(([m, l]) => optChip(l, ev.pay.mode === m, () => setMode(m)))),
       total === 0
-        ? h('p', { class: 'hint' }, orderIn ? (ev.cap ? 'Nothing owed yet. It grows as friends order.' : 'No cap set: each friend pays for their own order.') : '')
+        ? h('p', { class: 'hint' }, orderIn ? (coverOf(ev).mode === 'own' ? 'Nothing owed: each friend pays for their own order.' : 'Nothing owed yet. It grows as friends order.') : '')
         : h('div', {},
           h('div', { class: 'progress-label' }, h('span', {}, orderIn ? 'Hosts owe so far' : 'Total (estimate)'), h('b', {}, rupees(total))),
           Object.entries(shares).map(([id, amt]) => h('div', { class: 'money-row' },
@@ -297,11 +445,32 @@ function booked(ctx, ev) {
           custom && !chk.ok ? note('warn', `Shares are off by ${rupees(Math.abs(chk.diff))}. They must add up to ${rupees(total)}.`) : null),
       h('p', { class: 'hint' }, 'Payment requests are simulated. A real version would use Swiggy payments and the Dineout bill flow.')),
 
-    orderIn && Object.keys(ev.confirmations).length ? h('div', { class: 'demo-tools' }, h('h3', {}, 'Demo'),
+    orderIn && ev.orderBy !== 'common' && Object.keys(ev.confirmations).length ? h('div', { class: 'demo-tools' }, h('h3', {}, 'Demo'),
       h('button', { class: 'btn small', onclick: () => simulateOrders(ctx, ev, spec) }, 'Simulate friends ordering')) : null,
 
     h('div', { class: 'pad', style: { marginTop: '14px' } },
       h('button', { class: 'btn primary block', onclick: () => actions.mutateEvent(ev.id, (e) => { e.status = 'done'; }) }, 'The event happened: add memories')));
+}
+
+function orderInPanel(ctx, ev, spec, pool) {
+  const mine = pool.members.find((m) => m.id === ctx.me.id);
+  const n = pool.members.length;
+  return h('div', { class: 'stack' },
+    h('div', {}, ev.delivery === 'now'
+      ? `${plural(n, 'order')} placed so far. Delivery is ₹35 each.`
+      : `${plural(n, 'friend')} ordered so far; batch fee now ₹${feeFor(n || 1)} each`),
+    h('details', { class: 'fold-lite' }, h('summary', {}, 'Change how ordering works'), orderModeEditor(ctx, ev)),
+    ev.orderBy === 'common'
+      ? h('div', {},
+        mine?.group ? h('div', { class: 'hint-card ok' }, icon('check', 16), h('div', {}, `Group order placed: ${rupees(mine.itemsTotal)} for everyone.`)) : null,
+        h('button', { class: 'btn primary block', onclick: () => startGroupOrder(spec.id) }, mine?.group ? 'Change the group order' : 'Build the group order'),
+        h('p', { class: 'hint' }, 'Friends do not need to do anything. The hosts pay for this order.'))
+      : h('div', {},
+        h('div', { class: 'row-gap' },
+          h('button', { class: 'btn primary block', onclick: () => navigate(`pool/${spec.id}/join`) }, mine ? 'Change my order' : 'Order my food'),
+          h('button', { class: 'btn block', onclick: () => navigate(`pool/${spec.id}`) }, 'See the batch')),
+        coverEditor(ctx, ev),
+        h('p', { class: 'hint' }, 'Friends open their link and tap Choose my food. Changing the cover updates what they see right away.')));
 }
 
 function simulateOrders(ctx, ev, spec) {
@@ -329,7 +498,7 @@ function done(ctx, ev) {
       ? h('div', { class: 'memory-card' },
         h('div', { class: 'eyebrow' }, 'Memory'),
         h('div', { class: 'lead' }, ev.title),
-        h('div', { class: 'muted' }, `${slotLabel(ev.slot)} · ${ev.place?.name ?? `${GATE.name} drop`}`),
+        h('div', { class: 'muted' }, `${slotLabel(ev.slot)} · ${ev.place?.name ?? `${GATE.name} order-in`}`),
         ev.memories.length ? ev.memories.map((m) => h('div', { class: 'note' }, h('b', {}, m.name), m.text)) : h('p', { class: 'hint' }, 'No notes yet. Add one line about the night.'),
         h('textarea', { class: 'note-input', maxlength: 140, placeholder: 'One line you want to remember', oninput: (e) => { text = e.target.value; } }, text),
         h('button', { class: 'btn primary block', onclick: () => {

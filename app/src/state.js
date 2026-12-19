@@ -13,11 +13,12 @@ export const INITIAL_STATE = {
     // The student's own hostel: pinned on a map, curfew and mess times set by them.
     hostel: {
       id: 'my-hostel',
-      name: 'My Hostel',
+      institute: 'IIT Patna',
+      name: 'Brahmaputra Hostel',
       type: 'Hostel',
-      lat: 12.9716,
-      lng: 77.5946,
-      locationLabel: 'Central Bangalore',
+      lat: 25.5357,
+      lng: 84.8512,
+      locationLabel: 'IIT Patna, Bihta',
       curfew: '22:00',
       mealTimes: { breakfast: '07:30', lunch: '12:30', snacks: '17:00', dinner: '19:30' },
     },
@@ -102,6 +103,22 @@ export const actions = {
   // ---- Events and pools ----
   addEvent(ev) {
     store.update((s) => { s.events[ev.id] = ev; });
+  },
+  deleteEvent(id) {
+    store.update((s) => { delete s.events[id]; delete s.pools[`evt-${id}`]; });
+  },
+  // Anyone with the invite link can become a co-host; the host can remove them again.
+  addCohost(id, person) {
+    store.update((s) => {
+      const ev = s.events[id];
+      if (!ev || ev.cohosts.some((c) => c.id === person.id) || ev.hostId === person.id) return;
+      ev.cohosts.push({ id: person.id, name: person.name });
+      delete ev.replies[person.id]; // a co-host counts as a host, not as a guest
+      ev.cohostInviteLog = [...(ev.cohostInviteLog ?? []), { id: person.id, at: new Date().toISOString() }];
+    });
+  },
+  removeCohost(id, personId) {
+    store.update((s) => { const ev = s.events[id]; if (ev) ev.cohosts = ev.cohosts.filter((c) => c.id !== personId); });
   },
   mutateEvent(id, fn) {
     store.update((s) => { const ev = s.events[id]; if (ev) fn(ev, s); });

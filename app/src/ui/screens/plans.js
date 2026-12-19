@@ -10,10 +10,9 @@ import {
   OCCASIONS, SETTING_META, newEvent, newEventId, defaultTitle, occasionById, STATUS_LABELS, hostIds,
 } from '../../domain/event.js';
 import { isoDate, slotLabel } from '../../domain/slots.js';
-import { FRIENDS } from '../../data/friends.js';
 import * as friction from '../../services/friction.js';
 
-const fresh = () => ({ occasion: 'birthday', days: 7, meal: 'dinner', title: '', more: false, cohosts: [], overrides: {} });
+const fresh = () => ({ occasion: 'birthday', days: 7, meal: 'dinner', title: '', more: false, overrides: {}, creating: false });
 let form = fresh();
 
 export function eventCard(ev) {
@@ -58,12 +57,13 @@ function renderNew(ctx) {
   const settings = { ...defaults, ...form.overrides };
 
   const create = () => {
+    if (form.creating) return; // a double tap must not make two events
+    form.creating = true;
     const ev = newEvent({
       id: newEventId(),
       occasion: form.occasion,
       title: form.title.trim() || defaultTitle(form.occasion, ctx.me.name),
       host: { id: ctx.me.id, name: ctx.me.name },
-      cohosts: FRIENDS.filter((f) => form.cohosts.includes(f.id)).map((f) => ({ id: f.id, name: f.name })),
       startDate: isoDate(ctx.now),
       days: form.days,
       preference: form.meal,
@@ -96,12 +96,7 @@ function renderNew(ctx) {
     form.more ? h('section', { class: 'section' },
       h('label', { class: 'field' }, h('span', {}, 'Event name'),
         h('input', { type: 'text', value: form.title, placeholder: defaultTitle(form.occasion, ctx.me.name), oninput: (e) => { form.title = e.target.value; } })),
-      h('div', { class: 'field' }, h('span', {}, 'Co-hosts (you split the cost)'),
-        h('div', { class: 'opt-row' }, FRIENDS.slice(0, 6).map((f) =>
-          optChip(f.name, form.cohosts.includes(f.id), () => {
-            form.cohosts = form.cohosts.includes(f.id) ? form.cohosts.filter((x) => x !== f.id) : [...form.cohosts, f.id];
-            ctx.rerender();
-          })))),
+      h('p', { class: 'hint' }, 'Co-hosts: after you create the event, invite them with a link or QR. They tap accept and share the bill.'),
       SETTING_META.map((meta) => settingRow(meta, settings[meta.key], (v) => { form.overrides[meta.key] = v; })),
     ) : null,
 

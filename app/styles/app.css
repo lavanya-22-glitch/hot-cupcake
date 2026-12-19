@@ -431,3 +431,9 @@ html[data-theme="dark"] input[type=checkbox]:checked { background: var(--ok); }
   .sh-inner { gap: 14px; padding: 0 20px; }
   .loc-pill { flex: none; }
 }
+
+/* institute chip in the hero, two-line location pill */
+.hero-campus { display: inline-flex; align-items: center; gap: 6px; margin: 12px 18px 0; padding: 5px 12px; border-radius: 99px; background: rgb(255 255 255 / .2); font-weight: 800; font-size: 12px; letter-spacing: .02em; }
+@container app (min-width: 900px) { .hero-campus { margin: 18px 48px 0; font-size: 13px; } .loc-pill > span { display: flex; flex-direction: column; line-height: 1.15; } .loc-pill small { font-size: 11px; font-weight: 600; } }
+.guest-inst { display: block; font-size: 10px; font-weight: 700; color: var(--ink-3); letter-spacing: 0; margin-top: 1px; }
+.guest-bar strong { flex-wrap: wrap; }

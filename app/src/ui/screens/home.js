@@ -1,9 +1,9 @@
-// Home: location, search, the three things this app adds (plans, gate drops,
+// Home: location, search, the three things this app adds (plans, batch orders,
 // exam-night kit), category circles, today's gate drops and the restaurant feed.
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
 import { photoEl } from '../../data/images.js';
-import { restaurantCard, skeletonCards, featureCard, secHead } from '../components.js';
+import { restaurantCard, skeletonCards, featureCard, secHead, avatarStack } from '../components.js';
 import { minutesOfDay, formatClock } from '../../domain/time.js';
 import { canBeatCurfew } from '../../domain/delivery.js';
 import { navigate } from '../../core/router.js';
@@ -68,8 +68,9 @@ export function renderHome(ctx) {
       h('div', {},
         h('a', { class: 'loc-row', href: '#/hostel', 'aria-label': `Delivering to ${hostel.name}. Change location` },
           icon('pin', 20, 'loc-pin'), h('span', { class: 'loc-name' }, hostel.name), icon('chevronDown', 16)),
-        h('div', { class: 'loc-sub' }, `${hostel.locationLabel ?? 'Pinned on map'}${hostel.curfew ? ` · gate closes ${formatClock(hostel.curfew)}` : ''}`)),
+        h('div', { class: 'loc-sub' }, `${hostel.institute ?? hostel.locationLabel ?? 'Pinned on map'}${hostel.curfew ? ` · gate closes ${formatClock(hostel.curfew)}` : ''}`)),
       h('a', { class: 'avatar', href: '#/profile', 'aria-label': 'Profile' }, state.profile.name[0])),
+    h('div', { class: 'hero-campus' }, icon('cap', 14), hostel.institute ?? 'Your campus'),
     h('h1', { class: 'hero-title' }, 'Order food. Plan together. Pay less at the gate.'),
     h('div', { class: 'home-search-wrap' },
       h('form', { class: 'search', onsubmit: (e) => { e.preventDefault(); ctx.search(e.target.q.value); } },
@@ -80,9 +81,9 @@ export function renderHome(ctx) {
     ctx.query ? null : h('div', { class: 'features', role: 'list' },
       featureCard({ photo: 'friendsDinner', tag: 'Plans', tagIcon: 'users', title: 'Plan a get-together',
         body: 'One link. Friends tap when they are free, and we find the best time and place.', cta: 'Start a plan', route: 'plans/new' }),
-      featureCard({ photo: 'delivery', tag: 'Gate drops', tagIcon: 'drop',
+      featureCard({ photo: 'delivery', tag: 'Batch orders', tagIcon: 'drop',
         title: nextDrop ? `Delivery at ₹${feeFor(nextDrop.count + 1)} to your gate` : 'Shared delivery to your gate',
-        body: 'Orders to the same gate ride together. Your fee can only go down.', cta: 'See today\'s drops', route: 'pools' }),
+        body: 'Orders to the same gate ride together. Your fee can only go down.', cta: 'See batches', route: 'pools' }),
       featureCard({ photo: 'lecture', tag: 'Exam week', tagIcon: 'moon', title: 'Night kit before the gate closes',
         body: 'Noodles, chai and snacks, delivered before curfew.',
         cta: 'See the kit', route: eveningDrop ? `pool/${eveningDrop.spec.id}/join/kit` : 'pools' })),
@@ -93,13 +94,13 @@ export function renderHome(ctx) {
         h('span', { class: 'cat-img' }, photoEl(c.photo, { w: 300 })), h('span', {}, c.label))))),
 
     ctx.query ? null : h('section', {},
-      secHead('Gate drops today', { route: 'pools', label: 'See all' }),
+      secHead('Batch orders today', { route: 'pools', label: 'See all' }),
       h('div', { class: 'drops' }, drops.map(({ d, spec, count, phase, mine }) => h('a', { class: `drop-card ${phase === 'closed' ? 'off' : ''}`, href: `#/pool/${spec.id}` },
         h('div', { class: 'drop-time' }, formatClock(d.dropMin)),
-        h('div', { class: 'drop-label' }, `${d.label} drop at the main gate`),
+        h('div', { class: 'drop-label' }, `${d.label} batch at the main gate`),
         h('div', { class: 'drop-fee' }, h('b', {}, `₹${feeFor(count + (mine ? 0 : 1))}`), h('s', {}, '₹35'), h('span', { class: 'muted' }, 'delivery')),
         h('div', { class: 'drop-bar' }, h('i', { style: { width: `${Math.min(100, (count / (POOL.MIN_SIZE * 2)) * 100)}%` } })),
-        h('div', { class: 'drop-meta' }, h('span', {}, `${count} ${count === 1 ? 'student' : 'students'}`),
+        h('div', { class: 'drop-meta' }, h('span', { class: 'drop-who' }, avatarStack(count, { max: 3, size: 22, you: mine }), `${count} in`),
           h('span', {}, phase === 'open' ? `Order by ${formatClock(cutoffOf(d.dropMin))}` : mine ? 'You are in' : 'Closed')))))),
 
     ctx.query ? null : h('section', {},

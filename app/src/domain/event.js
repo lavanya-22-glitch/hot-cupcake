@@ -22,8 +22,6 @@ export const EVENT_DEFAULTS = {
   bookAfterQuorum: true,
   format: 'auto',
   payMode: 'cohosts_equal',
-  capEnabled: true,
-  cap: 250,
   showNames: 'hosts',
   memories: true,
   memoryKeep: '1y',
@@ -39,8 +37,6 @@ export const SETTING_META = [
   { key: 'bookAfterQuorum', label: 'Book only after enough people confirm', type: 'bool' },
   { key: 'format', label: 'Format', type: 'select', options: [['auto', 'Auto (by free window)'], ['dineout', 'Dine out'], ['orderin', 'Order in']] },
   { key: 'payMode', label: 'Who pays', type: 'select', options: [['cohosts_equal', 'Co-hosts split equally'], ['cohosts_custom', 'Co-hosts, custom split'], ['everyone', 'Everyone splits'], ['one', 'One host pays']] },
-  { key: 'capEnabled', label: 'Per-person cap for order-in', type: 'bool', hint: 'Hosts cover each friend up to this amount.' },
-  { key: 'cap', label: 'Cap per person (₹)', type: 'number', min: 50, max: 1000 },
   { key: 'showNames', label: 'Friends can see who replied', type: 'select', options: [['hosts', 'Hosts only'], ['everyone', 'Everyone']] },
   { key: 'memories', label: 'Memory notes after the event', type: 'bool' },
   { key: 'memoryKeep', label: 'Keep notes for', type: 'select', options: [['30d', '30 days'], ['1y', '1 year'], ['forever', 'Forever']] },
@@ -62,13 +58,17 @@ export function newEvent({ id, occasion, title, host, cohosts = [], startDate, d
   return {
     id, occasion, title,
     hostId: host.id, hostName: host.name, cohosts,
+    cohostToken: Math.random().toString(36).slice(2, 8),
     dates: dateRange(startDate, days),
     preference,
     settings: { ...settings },
     status: 'collecting',
     createdAt: nowIso,
     replies: {}, shortlist: [], slot: null, format: null, place: null,
-    cap: settings.capEnabled ? settings.cap : null,
+    // Order-in options the host can change at any time.
+    cover: { mode: 'own', cap: 250 },
+    delivery: 'batch',   // 'batch' = cheaper shared trip at the event time, 'now' = order straight away
+    orderBy: 'phones',   // 'phones' = each friend orders, 'common' = host orders for everyone
     confirmations: {}, booking: null,
     pay: { mode: settings.payMode, custom: {}, paid: {} },
     poolId: null, memories: [], metrics: {},
@@ -118,12 +118,29 @@ export function estimateDineout(place, people, dealId) {
   return { deal, perHead, total, discountHint: hint };
 }
 
-// Who owes what. For order-in the hosts cover each order up to the cap.
+// What the hosts cover of a friend's order. Changeable by the host at any time.
+//   own: everyone pays their own order   cap: hosts cover up to a limit per person   all: hosts cover everything
+export const DEFAULT_COVER = { mode: 'own', cap: 250 };
+export const coverOf = (ev) => ev.cover ?? (ev.cap ? { mode: 'cap', cap: ev.cap } : DEFAULT_COVER);
+export function coveredAmount(ev, itemsTotal) {
+  const c = coverOf(ev);
+  if (c.mode === 'all') return itemsTotal;
+  if (c.mode === 'cap') return Math.min(Math.max(0, c.cap), itemsTotal);
+  return 0;
+}
+export function coverText(ev) {
+  const c = coverOf(ev);
+  return c.mode === 'all' ? 'The hosts pay for everyone\'s order'
+    : c.mode === 'cap' ? `The hosts cover up to ₹${c.cap} of each friend's order` : 'Each friend pays for their own order';
+}
+
+// Who owes what. For order-in the hosts cover friends' orders by the cover rule;
+// a host's own order and a group order placed for everyone count in full.
 export function amountHostsOwe(ev, pool) {
   if (ev.format === 'dineout' && ev.place) return ev.place.total;
   if (ev.format === 'orderin' && pool) {
-    const cap = ev.cap ?? 0;
-    return pool.members.reduce((sum, m) => sum + Math.min(cap, m.itemsTotal), 0);
+    const mine = new Set(hostIds(ev));
+    return pool.members.reduce((sum, m) => sum + (m.group || mine.has(m.id) ? m.itemsTotal : coveredAmount(ev, m.itemsTotal)), 0);
   }
   return 0;
 }

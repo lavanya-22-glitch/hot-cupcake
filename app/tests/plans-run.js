@@ -1,9 +1,9 @@
 // Tests for the events and pools domain. Open tests/plans.html through the dev server.
-import { bestSlots, windowCells, WINDOWS, cellKey, dateRange } from '../src/domain/slots.js';
+import { bestSlots, evaluateSlot, windowCells, WINDOWS, cellKey, dateRange } from '../src/domain/slots.js';
 import { splitEqual, checkCustom } from '../src/domain/split.js';
-import { feeFor, memberFee, newPool, poolCount, poolPhase, cutoffOf, habitualDrops, economics } from '../src/domain/pool.js';
+import { feeFor, memberFee, newPool, poolCount, poolPhase, cutoffOf, habitualDrops, economics, nextTier, joinFee } from '../src/domain/pool.js';
 import { generateHistory, analyse } from '../src/domain/learn.js';
-import { formatFor, estimateDineout, quorum, newEvent, EVENT_DEFAULTS } from '../src/domain/event.js';
+import { formatFor, estimateDineout, quorum, newEvent, EVENT_DEFAULTS, coveredAmount, amountHostsOwe } from '../src/domain/event.js';
 import { PLACES } from '../src/data/dineout.js';
 import { planPoolNudges, examWithin } from '../src/domain/poolNudges.js';
 
@@ -115,6 +115,35 @@ test('event: dine-out estimate uses cover charge for prepaid packs', () => {
   const p = PLACES[0];
   eq(estimateDineout(p, 4, 'pack').total, 229 * 4);
   eq(estimateDineout(p, 4, 'free').perHead, 200);
+});
+
+// cover rules (the host can change them any time)
+const mkEv = (cover) => ({ ...newEvent({ id: 'c', occasion: 'justus', title: 't', host: { id: 'h', name: 'H' }, startDate: '2026-12-21', days: 3, settings: EVENT_DEFAULTS, nowIso: '2026-12-19T10:00:00Z' }), cover, format: 'orderin' });
+test('cover: own pays nothing, cap limits, all covers everything', () => {
+  eq(coveredAmount(mkEv({ mode: 'own', cap: 250 }), 400), 0);
+  eq(coveredAmount(mkEv({ mode: 'cap', cap: 250 }), 400), 250);
+  eq(coveredAmount(mkEv({ mode: 'cap', cap: 250 }), 120), 120);
+  eq(coveredAmount(mkEv({ mode: 'all', cap: 250 }), 400), 400);
+});
+test('cover: hosts owe follows the rule, changed later, and a group order counts in full', () => {
+  const pool = { members: [{ id: 'f1', itemsTotal: 400 }, { id: 'f2', itemsTotal: 100 }, { id: 'h', itemsTotal: 80 }, { id: 'h', group: true, itemsTotal: 200 }] };
+  eq(amountHostsOwe(mkEv({ mode: 'own', cap: 0 }), pool), 280);
+  eq(amountHostsOwe(mkEv({ mode: 'cap', cap: 250 }), pool), 250 + 100 + 80 + 200);
+  eq(amountHostsOwe(mkEv({ mode: 'all', cap: 0 }), pool), 780);
+});
+test('slots: a host-chosen time reports who can come', () => {
+  const replies = [reply('a', 'A', ['2026-12-21']), reply('b', 'B', ['2026-12-22'])];
+  const s = evaluateSlot({ date: '2026-12-21', start: 18, durationHours: 2, replies, hostIds: ['h'] });
+  eq(s.attendeeIds, ['a']); eq(s.missing.map((m) => m.id), ['b']); ok(s.custom);
+});
+test('pool: next tier tells how many more students lower the fee', () => {
+  eq(nextTier(1), { more: 1, fee: 18 });
+  ok(nextTier(30) === null);
+});
+test('pool: an order-now event pool is always open and has a fixed fee', () => {
+  const p = newPool({ id: 'evt-x', dropMin: 1200, eventId: 'x', instant: true });
+  eq(poolPhase(p, 5000), 'open'); eq(joinFee(p, 5), 35);
+  eq(memberFee(p, { lockedFee: 35 }, 5000), 35);
 });
 
 const failed = results.filter((r) => !r.ok);

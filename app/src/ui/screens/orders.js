@@ -29,7 +29,7 @@ export function renderOrders(ctx) {
       return section(null, h('div', { class: 'order' },
         h('div', { class: 'order-head' },
           h('strong', {}, o.restaurantName),
-          h('span', { class: `chip ${o.delivery === 'batch' ? 'brand' : ''}` }, o.delivery === 'batch' ? 'Gate drop' : 'Standard')),
+          h('span', { class: `chip ${o.delivery === 'batch' ? 'brand' : ''}` }, o.delivery === 'batch' ? 'Batch order' : 'Standard')),
         h('div', { class: 'muted' }, o.items.map((l) => `${l.qty} × ${l.name}`).join(', ')),
         h('ol', { class: 'timeline' }, STEPS.map((s, i) => h('li', { class: i <= step ? 'done' : '' }, s))),
         h('div', { class: 'order-foot' },

@@ -11,7 +11,7 @@ import * as friction from '../../services/friction.js';
 import {
   WINDOWS, windowCells, dayLabel, hoursOfDay, cellKey, hourLabel, slotLabel,
 } from '../../domain/slots.js';
-import { occasionById, hostNames, repliesOf, quorum, yesIds, hostIds } from '../../domain/event.js';
+import { occasionById, hostNames, repliesOf, quorum, yesIds, hostIds, coverText, coverOf } from '../../domain/event.js';
 import { formatClock } from '../../domain/time.js';
 import { feeFor, cutoffOf } from '../../domain/pool.js';
 
@@ -38,7 +38,7 @@ export function renderJoinPage(ctx) {
     ? replyForm(ctx, ev)
     : afterReply(ctx, ev, reply);
 
-  return h('div', { class: 'screen guest fade-in' }, guestBar(), head, body);
+  return h('div', { class: 'screen guest fade-in' }, guestBar('Friend view', ctx.hostel?.institute), head, body);
 }
 
 // ---------- step 1: name and availability ----------
@@ -121,7 +121,7 @@ function replyForm(ctx, ev) {
 function afterReply(ctx, ev, reply) {
   const me = ctx.me;
   const mine = ev.confirmations[me.id];
-  const inSlot = ev.slot?.attendeeIds.includes(me.id);
+  const inSlot = ev.slot?.attendeeIds.includes(me.id) || ev.slot?.invitedIds?.includes(me.id);
 
   if (['collecting', 'shortlist'].includes(ev.status)) {
     return h('div', { class: 'guest-card' },
@@ -136,7 +136,7 @@ function afterReply(ctx, ev, reply) {
   const plan = h('div', { class: 'stack' },
     h('div', { class: 'big', style: { fontWeight: 800, fontSize: '18px' } }, ev.slot ? slotLabel(ev.slot) : ''),
     ev.place ? h('div', {}, `${ev.place.name}, about ${ev.place.travelMin} min away`) : null,
-    ev.format === 'orderin' ? h('div', {}, `Order in to the main gate at ${formatClock(ev.slot.start * 60)}. Order by ${formatClock(cutoffOf(ev.slot.start * 60))}.`) : null,
+    ev.format === 'orderin' ? h('div', {}, ev.delivery === 'now' ? 'Order in to the main gate. You can order right now.' : `Order in to the main gate at ${formatClock(ev.slot.start * 60)}. Order by ${formatClock(cutoffOf(ev.slot.start * 60))}.`) : null,
     ev.place ? h('div', { class: 'muted' }, `About ${rupees(ev.place.perHead)} each (estimate). ${hostNames(ev).join(' and ')} ${ev.settings.payMode === 'everyone' ? 'will share the bill with everyone' : hostNames(ev).length > 1 ? 'cover it' : 'covers it'}.`) : null);
 
   if (!inSlot) {
@@ -163,9 +163,11 @@ function afterReply(ctx, ev, reply) {
     return h('div', { class: 'guest-card' }, h('b', { class: 'q' }, 'Booked'), plan,
       going && ev.format === 'orderin'
         ? h('div', {},
-          h('p', { class: 'muted' }, ev.cap ? `The hosts cover up to ${rupees(ev.cap)} of your order. The gate fee is about ₹${feeFor(Math.max(1, yesIds(ev).length))}.` : 'Order whatever you like; you pay for your own order.'),
-          h('button', { class: 'btn primary block', onclick: () => navigate(`pool/evt-${ev.id}/join`) }, 'Choose my food'),
-          h('button', { class: 'btn block', onclick: () => navigate(`pool/evt-${ev.id}`) }, 'See the pool'))
+          ev.orderBy === 'common'
+            ? h('p', { class: 'muted' }, `The hosts are ordering for everyone, so there is nothing for you to do. See you at the gate${ev.delivery === 'now' ? '' : ` around ${formatClock(ev.slot.start * 60)}`}.`)
+            : h('p', { class: 'muted' }, `${coverText(ev)}. ${ev.delivery === 'now' ? 'Delivery is ₹35 each.' : `The batch fee is about ₹${feeFor(Math.max(1, yesIds(ev).length))} and drops as more friends order.`}`),
+          h('button', { class: ev.orderBy === 'common' ? 'btn block' : 'btn primary block', onclick: () => navigate(`pool/evt-${ev.id}/join`) }, ev.orderBy === 'common' ? 'Add my own order' : (ev.delivery === 'now' ? 'Order my food' : 'Choose my food')),
+          h('button', { class: 'btn block', onclick: () => navigate(`pool/evt-${ev.id}`) }, 'See who has ordered'))
         : going ? h('p', { class: 'muted' }, 'See you there.') : null);
   }
 

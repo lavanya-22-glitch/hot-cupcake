@@ -23,6 +23,7 @@ import { renderProfile } from './ui/screens/profile.js';
 import { renderPlans } from './ui/screens/plans.js';
 import { renderEvent } from './ui/screens/event.js';
 import { renderJoinPage } from './ui/screens/join.js';
+import { renderCohost } from './ui/screens/cohost.js';
 import { renderPools, renderPool, renderMeter, meterFor } from './ui/screens/pools.js';
 import { initIdentity, isGuest, me as identity } from './core/identity.js';
 import { planPoolNudges, planKitNudges } from './domain/poolNudges.js';
@@ -30,14 +31,24 @@ import { isoDate } from './domain/slots.js';
 
 initIdentity();
 
+// Saved state from before the institute existed: add IIT Patna without wiping events.
+if (!store.get().profile.hostel.institute) {
+  store.update((s) => {
+    const hs = s.profile.hostel;
+    hs.institute = 'IIT Patna';
+    if (hs.name === 'My Hostel') hs.name = 'Brahmaputra Hostel';
+    if (hs.locationLabel === 'Central Bangalore') { hs.locationLabel = 'IIT Patna, Bihta'; hs.lat = 25.5357; hs.lng = 84.8512; }
+  });
+}
+
 const SCREENS = {
   home: renderHome, restaurant: renderRestaurant, cart: renderCart, topup: renderTopUp,
   orders: renderOrders, inbox: renderInbox, profile: renderProfile, hostel: renderHostel,
-  plans: renderPlans, e: renderEvent, join: renderJoinPage, pools: renderPools, pool: renderPool, meter: renderMeter,
+  plans: renderPlans, e: renderEvent, join: renderJoinPage, cohost: renderCohost, pools: renderPools, pool: renderPool, meter: renderMeter,
 };
 const TAB_FOR = { restaurant: 'home', orders: 'home', cart: 'home', topup: 'home', hostel: 'profile', e: 'plans', pool: 'pools', meter: 'pools' };
 // Friends only see these pages (plus the pool join flow for an event they are in).
-const GUEST_ROUTES = new Set(['join', 'pool']);
+const GUEST_ROUTES = new Set(['join', 'cohost', 'pool']);
 
 // ---------- Preview mode (desktop or iPhone) and theme ----------
 const stage = document.getElementById('stage');
@@ -132,7 +143,7 @@ function siteHead(active, state, unread) {
       h('a', { class: 'brand-link', href: '#/home', 'aria-label': `${BRAND.name} home` },
         brandMark(20), h('span', { class: 'brand-word' }, BRAND.name.toLowerCase(), h('small', {}, BRAND.tag))),
       h('a', { class: 'loc-pill', href: '#/hostel', 'aria-label': 'Change delivery location' },
-        icon('pin', 18, 'loc-pin'), h('span', { title: hostel.locationLabel ?? 'Pinned on map' }, h('b', {}, hostel.name)), icon('chevronDown', 16)),
+        icon('pin', 18, 'loc-pin'), h('span', { title: hostel.locationLabel ?? 'Pinned on map' }, h('b', {}, hostel.institute ?? hostel.name), h('small', {}, hostel.name)), icon('chevronDown', 16)),
       h('nav', { class: 'sh-nav', 'aria-label': 'Main' }, NAV.map((n) =>
         h('a', { href: `#/${n.route}`, class: `nav-link ${active === n.route ? 'active' : ''}`, 'aria-current': active === n.route ? 'page' : null },
           icon(n.icon, 19), n.label, n.route === 'inbox' && unread ? h('span', { class: 'nav-badge' }, unread) : null))),

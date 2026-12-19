@@ -20,9 +20,9 @@ export function planPoolNudges({ dateIso, day, hostel, analysis, prefs, enabled,
     out.push({
       id: `${dateIso}:pool:${drop.kind}`,
       type: 'pool', fireAt: cutoff - 60, expiresAt: cutoff,
-      title: `${DAY_NAMES[day]} ${drop.kind} drop is filling up`,
-      body: `Your hostel usually orders in on ${DAY_NAMES[day]} ${drop.kind}s. The ${formatClock(drop.dropMin)} drop at the main gate has about ${joined} students, so delivery is ₹${feeFor(joined + 1)} instead of ₹35. (Demo order history.)`,
-      action: { route: `pool/${id}`, label: 'See the drop' },
+      title: `${DAY_NAMES[day]} ${drop.kind} batch is filling up`,
+      body: `Your hostel usually orders in on ${DAY_NAMES[day]} ${drop.kind}s. The ${formatClock(drop.dropMin)} batch at the main gate has about ${joined} students, so delivery is ₹${feeFor(joined + 1)} instead of ₹35. (Demo order history.)`,
+      action: { route: `pool/${id}`, label: 'See the batch' },
     });
   }
   return out;

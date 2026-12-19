@@ -15,6 +15,14 @@ export const POOL = {
 export const GATE = { id: 'gate-main', name: 'Main gate' };
 
 export const feeFor = (count) => batchFeePerOrder(Math.max(1, count));
+// Fee a new member locks in: the shared-trip fee, or the standard fee for an order-now pool.
+export const joinFee = (pool, count) => (pool.instant ? BATCH_TRIP_FEE : feeFor(count + 1));
+// How many more students bring the fee down, and to what.
+export function nextTier(count) {
+  const now = feeFor(count);
+  for (let n = count + 1; n <= count + 20; n += 1) if (feeFor(n) < now) return { more: n - count, fee: feeFor(n) };
+  return null;
+}
 export const cutoffOf = (dropMin) => dropMin - POOL.CUTOFF_BEFORE_DROP;
 export const openOf = (dropMin) => cutoffOf(dropMin) - POOL.OPEN_BEFORE_CUTOFF;
 export const tripsFor = (count) => Math.max(1, Math.ceil(count / POOL.MAX_PER_RIDER));
@@ -23,6 +31,7 @@ export function newPool(spec) {
   return {
     id: spec.id, dropMin: spec.dropMin, gateName: spec.gateName ?? GATE.name,
     eventId: spec.eventId ?? null,
+    instant: Boolean(spec.instant),
     minSize: spec.eventId ? 1 : POOL.MIN_SIZE,
     members: [], hungry: [], bonus: 0, resolved: null,
   };
@@ -43,6 +52,7 @@ export function demoOthers(pool, nowMin) {
 export const poolCount = (pool, nowMin) => pool.members.length + demoOthers(pool, nowMin);
 
 export function poolPhase(pool, nowMin) {
+  if (pool.instant) return 'open'; // order-now event pools have no cutoff
   if (nowMin < cutoffOf(pool.dropMin)) return 'open';
   if (nowMin < pool.dropMin) return 'locked';
   if (nowMin < pool.dropMin + POOL.ARRIVE_WINDOW) return 'arrived';
@@ -54,6 +64,7 @@ export const isUnderfilled = (pool, nowMin) =>
 
 // A member never pays more than the fee they saw when they joined.
 export function memberFee(pool, member, nowMin) {
+  if (pool.instant) return member.lockedFee;
   const current = feeFor(poolCount(pool, nowMin));
   const guaranteed = pool.resolved === 'guarantee' ? feeFor(pool.minSize) : Infinity;
   return Math.min(member.lockedFee, current, guaranteed);

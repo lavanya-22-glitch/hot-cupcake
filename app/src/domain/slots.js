@@ -115,3 +115,25 @@ export function bestSlots({
   }
   return picks.slice(0, limit);
 }
+
+/**
+ * evaluateSlot: who can make a time the host chose themselves.
+ * Same shape as a suggested slot, plus `custom: true`.
+ */
+export function evaluateSlot({ date, start, durationHours = 2, replies, hostIds = [], returnBufferMin = 30 }) {
+  const people = replies.map((r) => ({ ...r, free: new Set(r.cells) }));
+  const guests = people.filter((p) => !hostIds.includes(p.id));
+  const cells = range(0, durationHours).map((i) => cellKey(date, start + i));
+  const attendees = [];
+  const missing = [];
+  for (const g of guests) {
+    if (!cells.every((c) => g.free.has(c))) { missing.push({ id: g.id, name: g.name, reason: 'busy' }); continue; }
+    if (g.curfew && (start + durationHours) * 60 + returnBufferMin > toMinutes(g.curfew)) { missing.push({ id: g.id, name: g.name, reason: 'curfew' }); continue; }
+    attendees.push(g);
+  }
+  return {
+    date, start, end: start + durationHours, custom: true,
+    attendeeIds: attendees.map((a) => a.id), attendeeNames: attendees.map((a) => a.name), missing,
+    windowHours: freeWindowHours(date, start, durationHours, attendees), score: 0,
+  };
+}

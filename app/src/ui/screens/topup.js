@@ -95,7 +95,7 @@ function renderMeal(ctx, meal) {
       h('p', { class: 'hint' }, 'Estimates for one mess serving. Good enough to spot a gap, not a lab report.')),
 
     a.gap > 0 ? section(open ? `Arrives ${formatClock(slot.drop)}, before the mess opens` : 'Top-ups for this meal',
-      !open ? h('p', { class: 'hint warn' }, 'The hostel drop for this meal has closed. You can still order with standard delivery.') : null,
+      !open ? h('p', { class: 'hint warn' }, 'The hostel batch for this meal has closed. You can still order with standard delivery.') : null,
       picks.length ? picks.map((item) => h('div', { class: 'pick' },
         h('div', { class: 'pick-info' },
           h('div', { class: 'item-name' }, vegMark(item.veg), item.name),

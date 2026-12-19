@@ -18,7 +18,7 @@ export function topBar({ title, back, right } = {}) {
 export const NAV = [
   { route: 'home', label: 'Home', icon: 'home' },
   { route: 'plans', label: 'Plans', icon: 'plans' },
-  { route: 'pools', label: 'Gate drops', icon: 'drop' },
+  { route: 'pools', label: 'Batches', icon: 'drop' },
   { route: 'inbox', label: 'Alerts', icon: 'bell' },
   { route: 'profile', label: 'Profile', icon: 'user' },
 ];
@@ -44,7 +44,7 @@ export function copyButton(text, label = 'Copy link') {
 }
 
 // Placeholder QR: a pattern drawn from the link, not a scannable code.
-export function qrPlaceholder(seed) {
+function qrFallback(seed) {
   let x = 0;
   for (const c of String(seed)) x = (Math.imul(x, 31) + c.charCodeAt(0)) >>> 0;
   const n = 17;
@@ -59,6 +59,53 @@ export function qrPlaceholder(seed) {
   return h('div', { class: 'qr', role: 'img', 'aria-label': 'Placeholder QR code' },
     h('div', { html: `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" fill="#282c3f">${cells}</svg>` }),
     h('small', {}, 'QR placeholder'));
+}
+
+// A real, scannable QR code (qrcode-generator from a CDN). Until it loads, or if the
+// network is down, the drawn pattern above is shown instead.
+let qrLib = null;
+const loadQr = () => qrLib ??= new Promise((resolve, reject) => {
+  if (window.qrcode) return resolve(window.qrcode);
+  const sc = document.createElement('script');
+  sc.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+  sc.onload = () => resolve(window.qrcode);
+  sc.onerror = reject;
+  document.head.append(sc);
+});
+export function qrPlaceholder(text) {
+  const box = h('div', { class: 'qr-wrap' }, qrFallback(text));
+  loadQr().then((qrcode) => {
+    const q = qrcode(0, 'M');
+    q.addData(String(text));
+    q.make();
+    const real = h('div', { class: 'qr', role: 'img', 'aria-label': 'QR code for the link' });
+    real.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    box.replaceChildren(real);
+  }).catch(() => { qrLib = null; });
+  return box;
+}
+
+// Share a link the way students actually do: WhatsApp, the phone's share sheet, or copy.
+export function shareRow(url, message) {
+  const text = `${message} ${url}`;
+  return h('div', { class: 'row-gap' },
+    h('a', { class: 'btn small wa', href: `https://wa.me/?text=${encodeURIComponent(text)}`, target: '_blank', rel: 'noopener' }, icon('share', 14), 'WhatsApp'),
+    navigator.share ? h('button', { type: 'button', class: 'btn small', onclick: () => navigator.share({ text: message, url }).catch(() => {}) }, icon('share', 14), 'More') : null,
+    copyButton(url));
+}
+
+// Overlapping initials, like the people in a group chat. Anonymous unless names are given.
+const AV_COLORS = ['#ff5200', '#0eaf79', '#3b6fd4', '#8e44ad', '#e0a100', '#d93f3f'];
+const AV_LETTERS = 'ARSKMPDNVTHJ';
+export function avatarStack(count, { max = 5, you = false, size = 30, names = [] } = {}) {
+  const shown = Math.min(count, max);
+  const faces = Array.from({ length: shown }, (_, i) => {
+    const isYou = you && i === 0;
+    const label = isYou ? 'You' : (names[i]?.[0] ?? AV_LETTERS[i % AV_LETTERS.length]);
+    return h('span', { class: `av ${isYou ? 'you' : ''}`, style: { background: isYou ? '#282c3f' : AV_COLORS[i % AV_COLORS.length], width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.42)}px` }, title: isYou ? 'You' : 'A student in this batch' }, isYou ? 'You'.slice(0, 1) : label);
+  });
+  const more = count - shown;
+  return h('span', { class: 'av-stack' }, faces, more > 0 ? h('span', { class: 'av more', style: { width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.38)}px` } }, `+${more}`) : null);
 }
 
 // One row of the settings toggles (events and profile defaults).
@@ -78,8 +125,8 @@ export function settingRow(meta, value, onchange) {
 }
 
 // Header for the friend's page: a plain web page, no app chrome.
-export const guestBar = (note = 'Friend view') =>
-  h('header', { class: 'guest-bar' }, h('strong', {}, brandMark(16), BRAND.name), h('span', { class: 'chip brand' }, note));
+export const guestBar = (note = 'Friend view', institute = null) =>
+  h('header', { class: 'guest-bar' }, h('strong', {}, brandMark(16), BRAND.name, institute ? h('small', { class: 'guest-inst' }, institute) : null), h('span', { class: 'chip brand' }, note));
 
 export const vegMark = (veg) => h('span', { class: `veg-mark ${veg ? 'veg' : 'nonveg'}`, title: veg ? 'Veg' : 'Non-veg' });
 export const proteinChip = (grams, extra = '') => h('span', { class: `chip protein ${extra}` }, `${grams}g protein`);
@@ -113,7 +160,7 @@ const imgBlock = (url, cls) => {
 export function restaurantCard(r, { warning, badge, drop } = {}) {
   const img = imgBlock(r.imageUrl, 'rcard-img');
   img.append(h('div', { class: 'rcard-shade' }),
-    drop ? h('span', { class: 'rcard-flag' }, icon('drop', 12), 'Gate drop') : null,
+    drop ? h('span', { class: 'rcard-flag' }, icon('drop', 12), 'Batch order') : null,
     (badge || r.offer) ? h('div', { class: 'rcard-offer' }, badge || r.offer) : null);
   return h('a', { class: `rcard ${warning ? 'is-late' : ''}`, href: `#/restaurant/${r.id}` },
     img,

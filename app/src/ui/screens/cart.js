@@ -16,7 +16,7 @@ export function renderCart(ctx) {
   const { cart, slotJoins } = ctx.state;
   if (!cart.items.length) {
     return h('div', { class: 'screen' }, topBar({ title: 'Cart' }),
-      emptyState('Your cart is empty', 'Add something from a restaurant, or join a gate drop to save on delivery.',
+      emptyState('Your cart is empty', 'Add something from a restaurant, or join a batch order to save on delivery.',
         { route: 'home', label: 'Browse restaurants' }));
   }
 
@@ -25,7 +25,7 @@ export function renderCart(ctx) {
   const protein = cart.items.reduce((s, l) => s + (l.protein ?? 0) * l.qty, 0);
   const eta = cart.eta ?? 30;
 
-  // The gate drop offered here is the same one shown under Gate drops, so counts and fees agree.
+  // The batch offered here is the same one shown under Batches, so counts and fees agree.
   const today = isoDate(ctx.now);
   const open = habitualDrops(ctx.hostel)
     .map((d) => ({ d, spec: poolSpec(ctx.state, autoPoolId(today, d.dropMin)) }))
@@ -84,8 +84,8 @@ export function renderCart(ctx) {
         h('div', { class: 'cart-line-price' }, rupees(l.price * l.qty))))),
 
     section('Delivery',
-      option('batch', slot ? `Gate drop · ${slot.label}` : 'Gate drop',
-        slot ? `Arrives ${formatClock(slot.drop)} with ${joined} ${joined === 1 ? "other" : "others"} · order by ${formatClock(slot.cutoff)}` : 'No more drops today',
+      option('batch', slot ? `Batch order · ${slot.label}` : 'Batch order',
+        slot ? `Arrives ${formatClock(slot.drop)} with ${joined} ${joined === 1 ? "other" : "others"} · order by ${formatClock(slot.cutoff)}` : 'No more batches today',
         slot ? rupees(batchFee) : '—', !slot),
       option('standard', 'Standard delivery', `Arrives ~${formatClock(nowMin + eta)}`, rupees(STANDARD_DELIVERY_FEE), false)),
 
@@ -103,6 +103,6 @@ export function renderCart(ctx) {
 
     h('div', { class: 'sticky-cta' },
       h('button', { class: 'btn primary green block', disabled: lateForCurfew, onclick: place },
-        lateForCurfew ? 'Pick the gate drop or another restaurant' : `Place order · ${rupees(subtotal + fee)}`)),
+        lateForCurfew ? 'Pick the batch order or another restaurant' : `Place order · ${rupees(subtotal + fee)}`)),
     h('p', { class: 'hint pad' }, 'Prototype: no real order is placed.'))));
 }

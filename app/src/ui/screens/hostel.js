@@ -78,10 +78,14 @@ export function renderHostel(ctx) {
   return h('div', { class: 'screen hostel fade-in' },
     topBar({ title: 'My hostel', back: true }),
 
-    section('Hostel',
+    section('Institute and hostel',
+      field('Institute', h('input', {
+        value: hostel.institute ?? '', maxlength: 60, placeholder: 'e.g. IIT Patna',
+        onchange: (e) => actions.updateHostel({ institute: e.target.value.trim() || 'IIT Patna' }),
+      })),
       field('Hostel name', h('input', {
-        value: hostel.name, maxlength: 40, placeholder: 'e.g. Kaveri Hostel',
-        onchange: (e) => actions.updateHostel({ name: e.target.value.trim() || 'My Hostel' }),
+        value: hostel.name, maxlength: 40, placeholder: 'e.g. Brahmaputra Hostel',
+        onchange: (e) => actions.updateHostel({ name: e.target.value.trim() || 'Hostel' }),
       }))),
 
     section('Delivery location',
@@ -108,7 +112,7 @@ export function renderHostel(ctx) {
         : h('p', { class: 'hint' }, 'No curfew: curfew alerts and filters are turned off.')),
 
     section('Mess timings',
-      h('p', { class: 'hint' }, 'Gate drops land just before these times, so food is there when the mess opens.'),
+      h('p', { class: 'hint' }, 'Batch orders land just before these times, so food is there when the mess opens.'),
       h('div', { class: 'meal-times' },
         Object.keys(MEAL_LABELS).map((meal) => field(MEAL_LABELS[meal],
           timeInput(hostel.mealTimes[meal], (t) => actions.setMealTime(meal, t), `${MEAL_LABELS[meal]} time`))))));

@@ -8,7 +8,7 @@ export const APP_CONFIG = {
   mcp: {
     endpoint: 'http://localhost:8787/mcp/food',
     // Campus location used for live search. Set this to your college's gate.
-    location: { lat: 12.9716, lng: 77.5946 },
+    location: { lat: 25.5357, lng: 84.8512 }, // IIT Patna, Bihta
     // Dish searches that feed the live Protein Top-Up list.
     // Kept short: each query is one Swiggy call (cached 10 min by the proxy).
     topUpQueries: ['boiled egg', 'egg bhurji', 'paneer bhurji', 'paneer tikka', 'chicken tikka', 'sprouts'],
