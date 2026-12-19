@@ -1,39 +1,53 @@
 // Mess Top-Up hub.
-//   #/topup          today's meals + the week grid
-//   #/topup/upload   paste / edit the weekly mess menu
-//   #/topup/<meal>   protein gap for one meal and the suggested add-ons
+//   #/topup                today's plate, meals and the week grid
+//   #/topup/upload         paste / upload the weekly mess menu
+//   #/topup/<meal>[/<grp>] what a meal is missing and the top-ups for it
 import { h, rupees } from '../dom.js';
-import { topBar, section, levelChip, proteinMeter, proteinChip, vegMark } from '../components.js';
+import { topBar, section, levelChip, plateRow, groupChips, vegMark } from '../components.js';
 import { actions } from '../../state.js';
 import { DAYS, DAY_LABELS, MEALS, MEAL_LABELS, formatClock, minutesOfDay } from '../../domain/time.js';
-import { analyseMeal } from '../../domain/proteinGap.js';
+import { analyseDay, dishGroups, gapTitle, GROUPS, GROUP_IDS, MAIN_MEALS } from '../../domain/plate.js';
+import { estimateDish } from '../../domain/nutrition.js';
 import { parseMessMenu } from '../../domain/messMenu.js';
-import { suggestTopUps } from '../../domain/suggest.js';
+import { suggestForGap } from '../../domain/suggest.js';
 import { batchSlots } from '../../domain/delivery.js';
 import { SAMPLE_MENU_TEXT } from '../../data/sampleMessMenu.js';
 import { readMenuFile, aiAvailable } from '../../services/menuImport.js';
 import { navigate } from '../../core/router.js';
 
+const SOURCE = 'Compared with ICMR-NIN\'s "My Plate for the Day" (per day: 85 g pulses/eggs/meat, 400 g vegetables, 100 g fruit, 300 ml milk or curd, 35 g nuts & seeds). Read from dish names: good enough to spot a missing group, not a lab report.';
+
 export function renderTopUp(ctx) {
-  const sub = ctx.route.params[0];
+  const [sub, group] = ctx.route.params;
   if (sub === 'upload') return renderUpload(ctx);
-  if (MEALS.includes(sub)) return renderMeal(ctx, sub);
+  if (MEALS.includes(sub)) return renderMeal(ctx, sub, group);
   return renderOverview(ctx);
 }
 
+// Whole-day coverage for all five groups (protein summed over the main meals).
+function dayGroups(today, profile) {
+  const proteinHave = MAIN_MEALS.reduce((s, m) => s + today.analyses[m].groups.protein.have, 0);
+  return { ...today.plate, protein: { have: proteinHave, coverage: Math.min(1, proteinHave / (profile.dailyProteinTarget * 0.95)) } };
+}
+
 function renderOverview(ctx) {
-  const { state, today, hostel, nudges } = ctx;
-  const target = state.profile.dailyProteinTarget;
-  const todayMeals = MEALS.filter((m) => m !== 'snacks');
-  const dayTotal = todayMeals.reduce((s, m) => s + today.analyses[m].grams, 0);
+  const { state, today, hostel } = ctx;
+  // Only this module's nudges; batch and night-kit alerts live on their own screens.
+  const nudges = ctx.nudges.filter((n) => n.type === 'topup' || n.type === 'curfew');
+  const todayMeals = MAIN_MEALS;
+  const day = dayGroups(today, state.profile);
+  const missing = GROUP_IDS.filter((id) => day[id].coverage < 0.4);
 
   return h('div', { class: 'screen topup' },
     topBar({ title: 'Mess Top-Up', right: h('button', { class: 'btn small ghost', onclick: () => navigate('topup/upload') }, 'Edit menu') }),
 
     h('div', { class: 'day-summary' },
       h('div', { class: 'eyebrow' }, `Today · ${hostel.name}`),
-      h('div', { class: 'day-summary-num' }, `~${dayTotal}g`, h('span', {}, ` of ${target}g protein from the mess`)),
-      proteinMeter(dayTotal, target)),
+      h('div', { class: 'day-summary-num' }, missing.length
+        ? `Missing: ${missing.map((id) => GROUPS[id].label.toLowerCase()).join(', ')}`
+        : 'Today\'s mess covers the plate'),
+      h('div', { class: 'day-summary-sub' }, 'Your mess menu vs a balanced plate'),
+      plateRow(day)),
 
     section('Today\'s meals',
       todayMeals.map((meal) => {
@@ -42,69 +56,97 @@ function renderOverview(ctx) {
           h('div', { class: 'meal-row-head' },
             h('strong', {}, MEAL_LABELS[meal]),
             h('span', { class: 'muted' }, formatClock(hostel.mealTimes[meal])),
-            levelChip(a.level, a.gap)),
+            levelChip(a.level, a.ask)),
           h('div', { class: 'meal-row-items' }, a.items.length ? a.items.join(' · ') : 'No menu for this meal'),
-          h('div', { class: 'meal-row-foot' }, `~${a.grams}g / ${a.target}g`));
+          a.items.length ? plateRow(a.own, { compact: true }) : null);
       })),
 
     nudges.length ? section('Scheduled nudges for today',
       nudges.map((n) => h('div', { class: `nudge-plan ${n.type}` },
         h('span', { class: 'nudge-time' }, formatClock(n.fireAt)),
-        h('span', {}, n.type === 'curfew' ? 'Curfew alert' : `${MEAL_LABELS[n.meal]} top-up`),
+        h('span', {}, n.type === 'curfew' ? 'Curfew alert' : `${MEAL_LABELS[n.meal]} · ${GROUPS[n.group].label.toLowerCase()}`),
         h('span', { class: 'muted' }, ctx.state.firedNudges[n.id] ? 'sent' : 'scheduled')))) : null,
 
     section('This week',
       h('div', { class: 'week-grid', role: 'table' },
         h('div', { class: 'wg-row wg-head', role: 'row' }, h('span', {}), todayMeals.map((m) => h('span', { role: 'columnheader' }, MEAL_LABELS[m]))),
-        DAYS.map((d) => h('div', { class: `wg-row ${d === today.dayKey ? 'is-today' : ''}`, role: 'row' },
-          h('span', { class: 'wg-day', role: 'rowheader' }, DAY_LABELS[d]),
-          todayMeals.map((m) => {
-            const a = analyseMeal(m, state.messMenu.week[d]?.[m] ?? [], target);
-            return h('span', { class: `wg-cell level-${a.level}`, role: 'cell', title: a.items.join(', ') },
-              a.items.length ? `${a.grams}g` : '—');
-          })))),
+        DAYS.map((d) => {
+          const plate = analyseDay(state.messMenu.week[d] ?? {}, state.profile);
+          return h('div', { class: `wg-row ${d === today.dayKey ? 'is-today' : ''}`, role: 'row' },
+            h('span', { class: 'wg-day', role: 'rowheader' }, DAY_LABELS[d]),
+            todayMeals.map((m) => {
+              const a = plate.meals[m];
+              const label = !a.items.length ? '—' : a.ask ? GROUPS[a.ask.group].icon : '✓';
+              const title = !a.items.length ? 'No menu' : a.ask ? `${a.items.join(', ')}: needs ${GROUPS[a.ask.group].label.toLowerCase()}` : `${a.items.join(', ')}: balanced`;
+              return h('span', { class: `wg-cell level-${a.level}`, role: 'cell', title, 'aria-label': title }, label);
+            }));
+        })),
       h('p', { class: 'hint' }, state.messMenu.source === 'sample'
-        ? 'Showing a sample menu. Tap Edit menu to paste your hostel\'s.'
-        : `Menu updated ${new Date(state.messMenu.updatedAt).toLocaleDateString()}.`)));
+        ? 'Showing a sample menu. Tap Edit menu to upload your hostel\'s.'
+        : `Menu updated ${new Date(state.messMenu.updatedAt).toLocaleDateString()}.`),
+      h('p', { class: 'hint' }, SOURCE)));
 }
 
-function renderMeal(ctx, meal) {
+function renderMeal(ctx, meal, groupParam) {
   const { state, today, hostel, topUpItems, now } = ctx;
   const a = today.analyses[meal];
   const slot = batchSlots(hostel).find((s) => s.meal === meal);
   const open = slot && minutesOfDay(now) <= slot.cutoff;
-  const picks = suggestTopUps(topUpItems ?? [], a.gap, { vegOnly: state.profile.vegOnly, limit: 4 });
+  // The question is about the meal's top gap; tapping "also missing" switches it.
+  const gap = a.gaps.find((g) => g.group === groupParam) ?? a.ask;
+  const g = gap ? GROUPS[gap.group] : null;
+  const picks = gap ? suggestForGap(topUpItems ?? [], gap, a, { vegOnly: state.profile.vegOnly, dislikes: state.profile.dislikes, limit: 3 }) : [];
+  const others = a.gaps.filter((x) => x.group !== gap?.group);
 
   const add = (item) => {
+    actions.answerTopUp(gap.group, true);
     actions.addToCart({ id: item.restaurantId, name: item.restaurantName, eta: item.eta }, item);
+    actions.setCartMeal(meal);
     if (open) actions.setDelivery('batch');
     navigate('cart');
   };
+  const notToday = () => { actions.answerTopUp(gap.group, false); navigate('topup'); };
+
+  const why = !gap ? '' : gap.group === 'protein'
+    ? `This meal gives about ${a.protein.grams}g of protein against ${a.protein.target}g, so it's ~${a.protein.gap}g short.`
+    : g.scope === 'day'
+      ? `Today's mess menu has ${a.groups[gap.group].have ? 'only a little' : 'no'} ${g.plate}. A balanced day has ${g.amount}, for ${g.why}.`
+      : `This meal has ${a.groups[gap.group].have ? 'only a little' : 'no'} ${g.plate}. A balanced day has ${g.amount}, for ${g.why}.`;
 
   return h('div', { class: 'screen topup-meal' },
     topBar({ title: `${MEAL_LABELS[meal]} top-up`, back: true }),
     h('div', { class: `meal-hero level-${a.level}` },
       h('div', { class: 'eyebrow' }, `Mess ${MEAL_LABELS[meal].toLowerCase()} · ${formatClock(hostel.mealTimes[meal])}`),
       h('div', { class: 'meal-hero-items' }, a.items.join(' · ') || 'No menu'),
-      proteinMeter(a.grams, a.target),
-      h('div', { class: 'meal-hero-foot' }, `~${a.grams}g of ${a.target}g`, levelChip(a.level, a.gap))),
+      a.items.length ? plateRow(a.own) : null),
 
-    section('How we estimated it',
-      a.breakdown.map((d) => h('div', { class: 'breakdown-row' },
-        h('span', {}, d.name), h('span', { class: d.known ? '' : 'muted' }, `${d.grams}g${d.known ? '' : ' (guess)'}`))),
-      h('p', { class: 'hint' }, 'Estimates for one mess serving. Good enough to spot a gap, not a lab report.')),
-
-    a.gap > 0 ? section(open ? `Arrives ${formatClock(slot.drop)}, before the mess opens` : 'Top-ups for this meal',
-      !open ? h('p', { class: 'hint warn' }, 'The hostel batch for this meal has closed. You can still order with standard delivery.') : null,
+    gap ? h('section', { class: 'ask-card' },
+      h('div', { class: 'ask-eyebrow' }, gapTitle(MEAL_LABELS[meal], gap, a)),
+      h('h2', { class: 'ask-q' }, `Want a ${g.ask} top-up?`),
+      h('p', { class: 'ask-why' }, why),
+      !open ? h('p', { class: 'hint warn' }, 'The hostel batch for this meal has closed. You can still order with standard delivery.')
+        : h('p', { class: 'hint' }, `Arrives ${formatClock(slot.drop)} with the gate batch, before the mess opens.`),
       picks.length ? picks.map((item) => h('div', { class: 'pick' },
         h('div', { class: 'pick-info' },
           h('div', { class: 'item-name' }, vegMark(item.veg), item.name),
           h('div', { class: 'muted' }, item.restaurantName),
-          h('div', { class: 'item-tags' }, proteinChip(item.protein),
-            h('span', { class: 'chip' }, item.protein >= a.gap ? 'Closes the gap' : `Covers ${Math.round((item.protein / a.gap) * 100)}%`))),
+          h('div', { class: 'item-tags' }, groupChips(item))),
         h('button', { class: 'btn primary small', onclick: () => add(item) }, `Add · ${rupees(item.price)}`)))
-        : h('p', { class: 'hint' }, 'No top-up partners match your filters right now.'))
-      : h('div', { class: 'ok-box' }, 'This meal already covers your target. No top-up needed.'));
+        : h('p', { class: 'hint' }, `No ${g.label.toLowerCase()} top-ups nearby match your filters right now.`),
+      h('button', { class: 'btn ghost block', onclick: notToday }, 'Not today'),
+      others.length ? h('div', { class: 'also' },
+        h('span', { class: 'muted' }, 'Also missing: '),
+        others.map((x) => h('button', { class: 'chip also-chip', onclick: () => navigate(`topup/${meal}/${x.group}`) },
+          `${GROUPS[x.group].icon} ${GROUPS[x.group].label}`))) : null)
+      : a.items.length ? h('div', { class: 'ok-box' }, 'This meal looks balanced. No top-up needed.') : null,
+
+    a.items.length ? section('How we read the plate',
+      a.items.map((name) => {
+        const groups = dishGroups(name);
+        const tags = [`~${estimateDish(name).grams}g protein`, ...Object.entries(groups).filter(([, n]) => n > 0).map(([id]) => GROUPS[id].label.toLowerCase())];
+        return h('div', { class: 'breakdown-row' }, h('span', {}, name), h('span', { class: 'muted' }, tags.join(' · ')));
+      }),
+      h('p', { class: 'hint' }, SOURCE)) : null);
 }
 
 // Kept across re-renders (a nudge or clock tick re-renders the screen).

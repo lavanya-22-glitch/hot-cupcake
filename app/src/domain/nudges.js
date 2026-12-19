@@ -3,34 +3,45 @@
 // The notifier service decides which are due; this file only decides what.
 import { MEAL_LABELS, toMinutes, fromMinutes, formatClock } from './time.js';
 import { analyseMeal, messScore, isWeakMess } from './proteinGap.js';
-import { suggestTopUps } from './suggest.js';
+import { suggestForGap } from './suggest.js';
+import { analyseDay, gapTitle, GROUPS } from './plate.js';
 import { batchSlots, curfewDeadline } from './delivery.js';
 
 export const TYPICAL_ETA_MIN = 35;
 
-export function planNudges({ dateKey, day, hostel, menuDay, profile, topUpItems }) {
+export function planNudges({ dateKey, day, hostel, menuDay, profile, topUpItems, ordered = {} }) {
   if (!menuDay || !hostel) return [];
   const nudges = [];
   const lead = profile.leadMinutes ?? 90;
 
-  // 1. Protein top-up: one per mess meal with a real gap, timed before the slot closes.
+  // 1. Top-up: one question per mess meal, about its biggest plate gap
+  // (protein, vegetables, fruit, milk & curd or nuts), timed before the
+  // hostel drop for that meal closes.
   if (profile.notifications?.topup !== false) {
+    const plate = analyseDay(menuDay, profile, ordered);
     for (const slot of batchSlots(hostel)) {
-      const analysis = analyseMeal(slot.meal, menuDay[slot.meal] ?? [], profile.dailyProteinTarget);
-      if (analysis.level !== 'high' && analysis.level !== 'medium') continue;
-      const [best] = suggestTopUps(topUpItems, analysis.gap, { vegOnly: profile.vegOnly });
+      const analysis = plate.meals[slot.meal];
+      const gap = analysis?.ask;
+      if (!gap) continue;
+      const [best] = suggestForGap(topUpItems, gap, analysis, { vegOnly: profile.vegOnly, dislikes: profile.dislikes });
       if (!best) continue;
       const mealAt = toMinutes(hostel.mealTimes[slot.meal]);
       const fireAt = Math.min(mealAt - lead, slot.cutoff - 15);
+      const g = GROUPS[gap.group];
+      const what = gap.group === 'protein'
+        ? `${analysis.items.slice(0, 3).join(', ')} gives about ${analysis.protein.grams}g, so you're ~${analysis.protein.gap}g short. Add ${best.name} (+${best.protein}g) for ₹${best.price}?`
+        : `${g.scope === 'day' ? 'Today\'s mess' : `${MEAL_LABELS[slot.meal]} (${analysis.items.slice(0, 3).join(', ')})`} is missing ${g.plate}, for ${g.why}. Want a ${g.ask} top-up? ${best.name} is ₹${best.price}.`;
       nudges.push({
         id: `${dateKey}:topup:${slot.meal}`,
         type: 'topup',
         meal: slot.meal,
+        group: gap.group,
         fireAt,
         expiresAt: slot.cutoff,
-        title: `${MEAL_LABELS[slot.meal]} is light on protein today`,
-        body: `${analysis.items.slice(0, 3).join(', ')} gives about ${analysis.grams}g, so you're ~${analysis.gap}g short. Add ${best.name} (+${best.protein}g) for ₹${best.price}? It arrives with the ${formatClock(slot.drop)} hostel drop.`,
-        action: { route: `topup/${slot.meal}`, label: 'Add top-up' },
+        title: gapTitle(MEAL_LABELS[slot.meal], gap, analysis),
+        body: `${what} It arrives with the ${formatClock(slot.drop)} hostel drop.`,
+        action: { route: `topup/${slot.meal}`, label: `Add ${g.ask}` },
+        decline: { group: gap.group, label: 'Not today' },
       });
     }
   }

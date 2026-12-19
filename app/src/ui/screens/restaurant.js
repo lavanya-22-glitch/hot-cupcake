@@ -48,6 +48,10 @@ export function renderRestaurant(ctx) {
         ? h('div', { class: 'rcard-warn' }, `Won't arrive before your ${formatClock(ctx.hostel.curfew)} gate closes`)
         : ctx.hostel.curfew ? h('div', { class: 'rhero-ok' }, icon('check', 16), `Arrives before your gate closes at ${formatClock(ctx.hostel.curfew)}`) : null),
 
+    topups.length ? h('section', { class: 'menu-section topup-section' },
+      h('h2', { class: 'menu-heading' }, `Mess Top-Ups (${topups.length})`),
+      h('p', { class: 'hint' }, 'Small portions that ride the hostel drop to your mess meal.'),
+      topups.map(row)) : null,
     h('section', { class: 'menu-section' },
       h('h2', { class: 'menu-heading' }, `Recommended (${r.menu.length})`),
       r.menu.map(row)),

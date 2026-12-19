@@ -1,5 +1,7 @@
 // Mock restaurant catalog used when no live MCP connection is configured.
-// Items marked topup:true are small protein portions (earlier Mess Top-Up idea, parked).
+// Items marked topup:true are small portions sold for the mess add-on: protein,
+// fruit, veg, milk & curd or nuts (plate groups come from the dish name).
+// protein = grams per portion (estimate shown to users).
 // Photos are stock images; see data/images.js.
 import { photo } from './images.js';
 
@@ -49,6 +51,19 @@ const RAW = [
       { id: 'gd-lassi', image: 'smoothie', name: 'Protein Lassi', price: 65, veg: true, protein: 15, topup: true, desc: 'Whey-fortified, 300ml' },
       { id: 'gd-shake', image: 'chocShake', name: 'Peanut Butter Shake', price: 80, veg: true, protein: 14, topup: true, desc: 'Banana + PB + milk' },
       { id: 'gd-cold-coffee', image: 'oreoShake', name: 'Cold Coffee', price: 70, veg: true, protein: 6, desc: 'Classic, 300ml' },
+    ],
+  },
+  {
+    id: 'r-fresh', image: 'saladBowl', offer: 'Fruit bowls at ₹60', locality: 'Library Chowk', name: 'Fresh Press Juice & Salad Bar', cuisine: 'Juices, Salads, Soups', rating: 4.3, eta: 20, distanceKm: 1.1,
+    priceForTwo: 180, hue: 120, emoji: '🥗', tags: ['Top-Up partner', 'Pure veg'],
+    menu: [
+      { id: 'fp-fruit-bowl', image: 'saladBowl', name: 'Seasonal Fruit Bowl', price: 60, veg: true, protein: 1, topup: true, desc: 'Papaya, banana, apple, pomegranate · 200g' },
+      { id: 'fp-juice', image: 'smoothie', name: 'Cold-Pressed Orange Juice', price: 70, veg: true, protein: 1, topup: true, desc: 'Pressed fresh, no added sugar · 250ml' },
+      { id: 'fp-soup', image: 'curryBowls', name: 'Mixed Veg Soup', price: 55, veg: true, protein: 3, topup: true, desc: 'Carrot, beans, peas · 250ml' },
+      { id: 'fp-salad', image: 'vegBowl', name: 'Sprouts & Cucumber Salad', price: 65, veg: true, protein: 7, topup: true, desc: 'Moong sprouts, cucumber, tomato, lemon' },
+      { id: 'fp-curd', image: 'smoothie', name: 'Fresh Curd Cup', price: 30, veg: true, protein: 5, topup: true, desc: 'Set curd · 200g' },
+      { id: 'fp-nuts', image: 'vegBowl', name: 'Dry Fruits Pack', price: 45, veg: true, protein: 5, topup: true, desc: 'Almonds, cashews, raisins · 30g' },
+      { id: 'fp-makhana', image: 'vegBowl', name: 'Roasted Makhana', price: 40, veg: true, protein: 3, topup: true, desc: 'Lightly salted · 30g' },
     ],
   },
   {

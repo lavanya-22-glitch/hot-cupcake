@@ -15,7 +15,7 @@ Data flow: **store / clock / route change → `render()` builds `ctx` → screen
 
 - **No build step.** Native ES modules run in every current browser and deploy to any static host. Node isn't installed on the dev machine. Moving to Vite + TypeScript later is mechanical: the domain files become `.ts` with the same exports.
 - **Nudge planning is pure, delivery is a service.** In production, `planNudges` runs in a backend job per hostel and per day, and push notifications go through Swiggy's notification service. The same function and tests carry over.
-- **Protein numbers are labelled estimates.** `nutrition.js` uses conservative, keyword-based values for each serving and marks unknown dishes as guesses. A production version would use a nutrition API or restaurant-declared values.
+- **Plate numbers are labelled estimates.** `nutrition.js` (protein) and `plate.js` (ICMR-NIN food groups) read dish names with conservative keyword rules and mark unknown dishes as guesses. They work at food-group level on purpose: a dish name can show that fruit is missing, not how much iron there is. A production version would use a nutrition API or restaurant-declared values.
 - **Batch slots come from hostel config.** Each slot's drop time is 10 minutes before the mess meal (never after curfew), and orders close 40 minutes before the drop. The trip fee is split across everyone in the slot, with a ₹5 floor.
 
 ## Path to production

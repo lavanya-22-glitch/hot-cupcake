@@ -1,8 +1,9 @@
-// Cart: line items, protein total, delivery choice (standard vs hostel batch
+// Cart: line items, what the top-up adds to the plate, delivery choice (standard vs hostel batch
 // slot), curfew check, and order placement.
 import { h, rupees } from '../dom.js';
 import { topBar, emptyState, section, vegMark } from '../components.js';
 import { icon } from '../icons.js';
+import { groupsOf, GROUPS } from '../../domain/plate.js';
 import { actions } from '../../state.js';
 import { minutesOfDay, MEAL_LABELS, formatClock } from '../../domain/time.js';
 import { canBeatCurfew, curfewDeadline, STANDARD_DELIVERY_FEE } from '../../domain/delivery.js';
@@ -23,6 +24,9 @@ export function renderCart(ctx) {
   const nowMin = minutesOfDay(ctx.now);
   const subtotal = cart.items.reduce((s, l) => s + l.price * l.qty, 0);
   const protein = cart.items.reduce((s, l) => s + (l.protein ?? 0) * l.qty, 0);
+  const adds = groupsOf(cart.items);
+  const addsText = [protein >= 6 ? `~${protein}g protein` : null,
+    ...Object.keys(adds).filter((id) => id !== 'protein' && GROUPS[id]).map((id) => GROUPS[id].label.toLowerCase())].filter(Boolean);
   const eta = cart.eta ?? 30;
 
   // The batch offered here is the same one shown under Batches, so counts and fees agree.
@@ -61,6 +65,7 @@ export function renderCart(ctx) {
       items: cart.items,
       total: subtotal + fee,
       protein,
+      forMeal: cart.forMeal ?? null,
       delivery,
       slotId: null,
       placedAt: ctx.now.toISOString(),
@@ -76,12 +81,14 @@ export function renderCart(ctx) {
     section(cart.restaurantName,
       cart.items.map((l) => h('div', { class: 'cart-line' },
         h('div', { class: 'cart-line-name' }, vegMark(l.veg), l.name,
-          l.protein ? h('span', { class: 'muted' }, ` · ${l.protein * l.qty}g`) : null),
+          l.protein >= 6 ? h('span', { class: 'muted' }, ` · ${l.protein * l.qty}g protein`) : null),
         h('div', { class: 'stepper' },
           h('button', { onclick: () => actions.changeQty(l.id, -1), 'aria-label': `Remove one ${l.name}` }, icon('minus', 16)),
           h('span', {}, l.qty),
           h('button', { onclick: () => actions.changeQty(l.id, 1), 'aria-label': `Add one ${l.name}` }, icon('plus', 16))),
         h('div', { class: 'cart-line-price' }, rupees(l.price * l.qty))))),
+
+    addsText.length ? h('div', { class: 'protein-total' }, `Adds to ${cart.forMeal ? `today's ${MEAL_LABELS[cart.forMeal].toLowerCase()}` : 'your plate'}: ${addsText.join(' · ')}`) : null,
 
     section('Delivery',
       option('batch', slot ? `Batch order · ${slot.label}` : 'Batch order',

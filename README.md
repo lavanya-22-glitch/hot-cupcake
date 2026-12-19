@@ -18,7 +18,7 @@ A prototype of what Swiggy could build next for college students. Demo campus: *
 | **Order in for an event** | Shared batch or order now, everyone orders from their phone or the host orders for everyone, and the host decides what to cover (own, up to a limit, or everything) at any time. |
 | **Batch orders** | Students at the same gate order for the same time, one rider takes the batch, the fee falls as more join (never rises for you), avatars show who is in, underfill choices, alert me when N students are in, a Swiggy-side cost view. |
 | **Batch insights and alerts** | Learns busy mess days from order patterns only (no menu upload), alerts like "Thursday dinner batch is filling up", plus an exam-week night kit before the gates close. |
-| **Mess Top-Up** | The earlier idea (protein add-ons for light mess meals). Still in the app under Profile and on the Batches page. |
+| **Mess Top-Up** (balanced plate) | Reads the mess menu (PDF, photo or paste) and compares each day with ICMR-NIN's "My Plate for the Day": protein, vegetables, fruit, milk & curd, nuts & seeds. It asks only about the biggest missing group ("No fruit in today's mess. Want a fruit top-up?") with small Swiggy items, fresh fruit ranked above juice. The top-up rides the gate batch before the mess opens, and yes / not-today answers teach it what each student takes. |
 | **Look** | Swiggy-style design (flat orange, green for savings), desktop layout by default, optional iPhone frame, light and dark. |
 
 IIT Patna specifics in the app: six hostels (CV Raman, Aryabhatta, Kalam, Asima, Visvesvaraya, Married), blocks A to D, Gate 1 and Gate 2, riders deliver to outside the hostel until 10 PM, then the campus gates close for exits and outsiders. Standard delivery is assumed at about ₹35 and 30 to 45 minutes.
@@ -42,12 +42,12 @@ python serve.py
 Open http://localhost:5173. Photos load from Unsplash, so internet is needed. The console may show "connection refused" lines for the optional Swiggy proxy on port 8787; the app falls back to sample restaurants.
 
 - **Step-by-step test guide:** [app/TESTING.md](app/TESTING.md)
-- **Domain tests:** http://localhost:5173/tests/index.html (32 tests, earlier work) and http://localhost:5173/tests/plans.html (26 tests, plans and batches)
+- **Domain tests:** http://localhost:5173/tests/index.html (43 tests, mess top-up and plate) and http://localhost:5173/tests/plans.html (26 tests, plans and batches)
 - **Live Swiggy data (optional):** `python proxy/swiggy_mcp_proxy.py serve` after a one-time `login`, see [docs/MCP.md](docs/MCP.md)
 
 ## Earlier work in this repo
 
-The original **Mess Top-Up** concept (mess menu to protein gap, timed nudges, curfew-aware ordering) came first. Its deck, business case, survey and video are in `pitch/`, and the product notes are in `docs/`. They are kept as they were until we rebuild the pitch for the combined idea.
+The **Mess Top-Up** started as a protein-only idea and is now a balanced-plate top-up (`app/src/domain/plate.js`). Its deck, business case, survey and video are in `pitch/`, and the product notes are in `docs/`. They are kept as they were until we rebuild the pitch for the combined idea.
 
 ## Project layout
 
@@ -60,7 +60,8 @@ app/
     domain/                  pure business logic; no DOM, fully unit-tested
       nutrition.js           dish → protein estimate
       messMenu.js            pasted menu text → weekly structure
-      proteinGap.js          meal target, gap, severity, mess score
+      proteinGap.js          meal protein target, gap, mess score
+      plate.js               ICMR-NIN food groups: what a day is missing, one question per meal, learned preferences
       suggest.js             cheapest top-up that closes the gap
       delivery.js            curfew deadlines, batch slots, shared fees
       nudges.js              what to nudge today and when

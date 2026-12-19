@@ -1,10 +1,11 @@
 // Home: location, search, the three things this app adds (plans, batch orders,
-// exam-night kit), category circles, today's gate drops and the restaurant feed.
+// exam-night kit, mess top-up), category circles, today's gate drops and the restaurant feed.
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
 import { photoEl } from '../../data/images.js';
 import { restaurantCard, skeletonCards, featureCard, secHead, avatarStack } from '../components.js';
-import { minutesOfDay, formatClock } from '../../domain/time.js';
+import { minutesOfDay, formatClock, toMinutes, MEAL_LABELS } from '../../domain/time.js';
+import { gapTitle, GROUPS } from '../../domain/plate.js';
 import { canBeatCurfew } from '../../domain/delivery.js';
 import { navigate } from '../../core/router.js';
 import { habitualDrops, cutoffOf, autoPoolId, poolCount, feeFor, poolPhase, POOL, GATE } from '../../domain/pool.js';
@@ -21,6 +22,7 @@ const CATS = [
   { label: 'Noodles', q: 'noodle', photo: 'ramen' },
   { label: 'Desserts', q: 'cake', photo: 'chocCake' },
   { label: 'Shakes', q: 'shake', photo: 'chocShake' },
+  { label: 'Fruit', q: 'fruit bowl', photo: 'saladBowl' },
   { label: 'Eggs', q: 'egg', photo: 'eggToast' },
 ];
 
@@ -48,6 +50,18 @@ export function renderHome(ctx) {
   });
   const nextDrop = drops.find((x) => x.phase === 'open');
   const eveningDrop = [...drops].reverse().find((x) => x.d.dropMin >= 18 * 60) ?? nextDrop;
+
+  // Mess top-up: the next mess meal today and the food group it is missing.
+  const nextMeal = Object.entries(hostel.mealTimes)
+    .filter(([meal]) => meal !== 'snacks')
+    .find(([, time]) => toMinutes(time) > nowMin)?.[0] ?? null;
+  const meal = nextMeal ? ctx.today.analyses[nextMeal] : null;
+  const ask = meal?.level !== 'none' ? meal?.ask : null;
+  const topupCard = ask
+    ? { title: gapTitle(MEAL_LABELS[nextMeal], ask, meal), body: `Want a ${GROUPS[ask.group].ask} top-up? It rides the gate batch before the mess opens.`, cta: `Add ${GROUPS[ask.group].ask}`, route: `topup/${nextMeal}` }
+    : meal && meal.level !== 'none'
+      ? { title: `${MEAL_LABELS[nextMeal]} looks balanced today`, body: 'Nothing missing from the plate. See the week and plan ahead.', cta: 'See the week', route: 'topup' }
+      : { title: 'What is your mess plate missing?', body: 'Add the mess menu. We check it against a balanced plate and ask before light meals.', cta: 'Add menu', route: 'topup' };
 
   const all = cache.restaurants ?? [];
   const feed = all
@@ -86,7 +100,8 @@ export function renderHome(ctx) {
         body: 'Orders to the same gate ride together. Your fee can only go down.', cta: 'See batches', route: 'pools' }),
       featureCard({ photo: 'lecture', tag: 'Exam week', tagIcon: 'moon', title: 'Night kit before the gates close',
         body: 'Noodles, chai and snacks, delivered before the gates close.',
-        cta: 'See the kit', route: eveningDrop ? `pool/${eveningDrop.spec.id}/join/kit` : 'pools' })),
+        cta: 'See the kit', route: eveningDrop ? `pool/${eveningDrop.spec.id}/join/kit` : 'pools' }),
+      featureCard({ photo: 'saladBowl', tag: 'Mess Top-Up', tagIcon: 'utensils', ...topupCard })),
 
     ctx.query ? null : h('section', {},
       secHead('What\'s on your mind?'),

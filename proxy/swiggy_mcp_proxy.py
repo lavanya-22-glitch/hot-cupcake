@@ -195,6 +195,9 @@ class McpSession:
                     break
                 except RuntimeError as err:
                     if "429" not in str(err) or attempt == 2:
+                        # Rate-limited: an older copy of the same search beats an error.
+                        if "429" in str(err) and hit:
+                            return {**hit[1], "id": payload.get("id")}
                         raise
                     time.sleep(2 * (attempt + 1))
             time.sleep(MIN_GAP_S)

@@ -2,10 +2,11 @@
 // prototype tools (demo clock, reset) kept at the bottom.
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
-import { topBar, settingRow } from '../components.js';
+import { topBar, settingRow, BRAND } from '../components.js';
 import { SETTING_META } from '../../domain/event.js';
 import { actions, store } from '../../state.js';
 import { formatClock } from '../../domain/time.js';
+import { GROUPS, GROUP_IDS, preference } from '../../domain/plate.js';
 import { setTimeOfDay, advanceMinutes, resetClock, isShifted, setDateTime } from '../../core/clock.js';
 
 // The next given weekday (0 = Sunday) at hh:mm, today if it has not passed yet.
@@ -43,7 +44,7 @@ export function renderProfile(ctx) {
           row('pin', 'My hostel and gate', `${p.hostel.locationLabel ?? 'Pinned on map'} · lunch ${formatClock(p.hostel.mealTimes.lunch)}, dinner ${formatClock(p.hostel.mealTimes.dinner)}`, '#/hostel'),
           row('receipt', 'Orders', 'Past and current orders', '#/orders'),
           row('chart', 'Batch insights', 'How your hostel orders through the week', '#/meter'),
-          row('utensils', 'Mess Top-Up', 'Protein add-ons when the mess meal is light', '#/topup')),
+          row('utensils', 'Mess Top-Up', 'Fruit, veg, curd, nuts or protein when the mess plate is missing them', '#/topup')),
 
         card('Notifications',
           toggle('Batch order alerts', p.notifications.pool, (v) => actions.updateProfile({ notifications: { ...p.notifications, pool: v } }),
@@ -88,6 +89,22 @@ export function renderProfile(ctx) {
           field('Daily protein target (g)', h('input', { type: 'number', min: 30, max: 200, value: p.dailyProteinTarget,
             onchange: (e) => actions.updateProfile({ dailyProteinTarget: Math.max(30, Number(e.target.value) || 60) }) })),
           toggle('Veg only', p.vegOnly, (v) => actions.updateProfile({ vegOnly: v })),
-          toggle('Protein top-up nudges', p.notifications.topup, (v) => actions.updateProfile({ notifications: { ...p.notifications, topup: v } })),
-          toggle('Curfew alerts', p.notifications.curfew, (v) => actions.updateProfile({ notifications: { ...p.notifications, curfew: v } }))))));
+          field('Mess dishes I avoid', h('input', { value: p.dislikes.join(', '),
+            onchange: (e) => actions.updateProfile({ dislikes: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) }) }),
+            'Never suggested as a top-up.'),
+          toggle('Mess top-up nudges', p.notifications.topup, (v) => actions.updateProfile({ notifications: { ...p.notifications, topup: v } })),
+          toggle('Curfew alerts', p.notifications.curfew, (v) => actions.updateProfile({ notifications: { ...p.notifications, curfew: v } }))),
+
+        h('details', { class: 'section fold' },
+          h('summary', {}, h('span', {}, `What ${BRAND.name} has learned`), icon('chevronDown', 18)),
+          h('p', { class: 'hint' }, 'From your answers to top-up questions. Groups you usually take are asked about first; ones you keep skipping are asked less.'),
+          GROUP_IDS.map((id) => {
+            const { yes = 0, no = 0 } = p.topupHistory?.[id] ?? {};
+            const pref = preference(p.topupHistory, id);
+            return h('div', { class: 'learn-row' },
+              h('span', {}, `${GROUPS[id].icon} ${GROUPS[id].label}`),
+              h('span', { class: 'muted' }, yes + no ? `took ${yes} of ${yes + no}` : 'no answers yet'),
+              h('span', { class: `chip ${pref > 1.05 ? 'ok' : pref < 0.95 ? 'medium' : 'muted'}` }, pref > 1.05 ? 'asked first' : pref < 0.95 ? 'asked less' : 'neutral'));
+          }),
+          h('button', { class: 'btn small', onclick: actions.forgetTopUpHistory }, 'Forget my answers')))));
 }

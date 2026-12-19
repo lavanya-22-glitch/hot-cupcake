@@ -37,9 +37,32 @@ export function estimatePortionProtein(name) {
   return grams;
 }
 
-// A dish is a sensible "top-up" if it adds protein without being a full meal.
+// Which plate groups a restaurant portion tops up, in servings (see plate.js):
+// 1 serving = 100 g fruit or veg, 150 ml milk/curd, ~30 g nuts. Sugary drinks
+// and desserts don't count, even with fruit or milk in the name.
+const SWEET = /lime|lemon|nimbu|shikanji|jaljeera|shake|ice ?cream|sundae|cake|pastry|brownie|kulfi|falooda|mocktail|soda|cola|mojito|tetra|packaged|frooti|maaza|slice|jam|halwa|gulab|jalebi|waffle|custard|cold coffee|frappe/;
+const CURRY = /curry|masala|biryani|pulao|gravy|korma|kurma|butter|makhani|kadai|fried rice|noodles/;
+
+export function dishTopUpGroups(name) {
+  const k = String(name).toLowerCase();
+  const groups = {};
+  if (SWEET.test(k)) return groups;
+  if (/fruit|papaya|watermelon|melon|pineapple|pomegranate|anar|banana|apple|guava|kiwi|berries/.test(k) || /juice|cold[- ]?pressed/.test(k)) {
+    if (!CURRY.test(k) && !/dry ?fruit/.test(k)) groups.fruit = 1;
+  }
+  if (!/fruit/.test(k) && /salad|soup|sauteed|saut[eé]ed|stir[- ]?fr(y|ied) veg|grilled veg|steamed veg|broccoli|veg(gie)? bowl|kachumber|green bowl/.test(k)) groups.veg = 1;
+  if (/lassi|chaas|chaach|chhach|buttermilk|curd|dahi|yogh?urt|raita|badam milk|haldi milk|\bmilk\b/.test(k)) groups.dairy = 1;
+  if (/dry ?fruit|mixed nuts|\bnuts\b|trail mix|almond|badam|cashew|walnut|peanut|chikki|makhana|seeds/.test(k) && !CURRY.test(k)) groups.nuts = 1;
+  return groups;
+}
+
+export const isJuice = (name) => /juice|cold[- ]?pressed/i.test(name) && !/fruit (bowl|cup|plate|salad|chaat)/i.test(name);
+
+// A dish is a sensible "top-up" if it fills a plate gap (protein or another
+// food group) without being a full meal.
 const FULL_MEAL = /biryani|rice|thali|combo|meal|noodles|pizza|burger|roll|wrap|shawarma|sandwich|parotta|paratha|naan|kulcha|masala$/i;
 
 export function isTopUpCandidate(item, maxPrice = 150) {
-  return item.price > 0 && item.price <= maxPrice && item.protein >= 6 && !FULL_MEAL.test(item.name.trim());
+  const fillsGroup = item.protein >= 6 || Object.keys(item.groups ?? dishTopUpGroups(item.name)).length > 0;
+  return item.price > 0 && item.price <= maxPrice && fillsGroup && !FULL_MEAL.test(item.name.trim());
 }
