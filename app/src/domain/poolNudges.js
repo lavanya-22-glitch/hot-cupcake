@@ -1,7 +1,8 @@
 // Nudges for pools: a weak-mess alert learned from orders, and the exam-week night kit.
 // Pure: given the day, hostel, learned analysis and exams, returns nudges to fire.
 import { toMinutes, formatClock } from './time.js';
-import { habitualDrops, autoPoolId, cutoffOf, mealOfDrop, feeFor, demoOthers, newPool } from './pool.js';
+import { habitualDrops, autoPoolId, cutoffOf, mealOfDrop, feeFor, demoOthers, newPool, poolCount, poolPhase } from './pool.js';
+import { poolSpec, getPool, nowMinFor } from './poolSpec.js';
 import { parseIso } from './slots.js';
 
 const DAY_NAMES = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
@@ -72,3 +73,26 @@ export const NIGHT_KIT = {
   ],
 };
 export { mealOfDrop, toMinutes };
+
+// "Tell me when this batch has N students": one alert per watch, fired when the count reaches N
+// while the batch is still open. The count grows with time and as friends join.
+export function planWatchNudges({ state, now }) {
+  const out = [];
+  for (const [poolId, w] of Object.entries(state.watches ?? {})) {
+    const spec = poolSpec(state, poolId);
+    if (!spec) continue;
+    const pool = getPool(state, spec);
+    const nowMin = nowMinFor(spec, now);
+    if (poolPhase(pool, nowMin) !== 'open') continue;
+    const count = poolCount(pool, nowMin);
+    if (count < w.threshold) continue;
+    out.push({
+      id: `watch:${poolId}:${w.threshold}`,
+      type: 'pool', fireAt: 0, expiresAt: 10 ** 7,
+      title: `${count} students are in the ${formatClock(spec.dropMin)} batch`,
+      body: `You asked to hear when it reached ${w.threshold}. Delivery is ₹${feeFor(count + 1)} each right now, against ₹35. Orders close at ${formatClock(cutoffOf(spec.dropMin))}.`,
+      action: { route: `pool/${poolId}`, label: 'See the batch' },
+    });
+  }
+  return out;
+}

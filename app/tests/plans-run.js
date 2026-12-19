@@ -5,7 +5,7 @@ import { feeFor, memberFee, newPool, poolCount, poolPhase, cutoffOf, habitualDro
 import { generateHistory, analyse } from '../src/domain/learn.js';
 import { formatFor, estimateDineout, quorum, newEvent, EVENT_DEFAULTS, coveredAmount, amountHostsOwe } from '../src/domain/event.js';
 import { PLACES } from '../src/data/dineout.js';
-import { planPoolNudges, examWithin } from '../src/domain/poolNudges.js';
+import { planPoolNudges, examWithin, planWatchNudges } from '../src/domain/poolNudges.js';
 
 const results = [];
 const test = (name, fn) => { try { fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, error: e.message }); } };
@@ -144,6 +144,17 @@ test('pool: an order-now event pool is always open and has a fixed fee', () => {
   const p = newPool({ id: 'evt-x', dropMin: 1200, eventId: 'x', instant: true });
   eq(poolPhase(p, 5000), 'open'); eq(joinFee(p, 5), 35);
   eq(memberFee(p, { lockedFee: 35 }, 5000), 35);
+});
+
+test('alerts: a batch watch fires once the count reaches the number', () => {
+  const id = 'auto-2026-12-21-1160';
+  const state = { events: {}, pools: {}, watches: { [id]: { threshold: 6 } } };
+  const early = new Date('2026-12-21T08:00:00');
+  eq(planWatchNudges({ state, now: early }).length, 0);
+  state.pools[id] = { ...newPool({ id, dropMin: 1160 }), bonus: 20 };
+  const got = planWatchNudges({ state, now: early });
+  eq(got.length, 1); ok(got[0].id.startsWith('watch:'));
+  eq(planWatchNudges({ state: { ...state, watches: {} }, now: early }).length, 0);
 });
 
 const failed = results.filter((r) => !r.ok);

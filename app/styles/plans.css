@@ -273,3 +273,14 @@ html[data-theme="dark"] .memory-card { background: #2a1a10; color: var(--ink); b
 .side .demo-tools { min-width: 0; }
 .fold-lite { margin: 6px 0; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
 .fold-lite summary { cursor: pointer; font-weight: 700; font-size: 13px; color: var(--ink-2); }
+
+/* going back, and batch alerts */
+.step-btn { all: unset; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; width: 100%; }
+.step-btn:hover { text-decoration: underline; }
+.step-btn:focus-visible { outline: 2px solid var(--ok); outline-offset: 3px; border-radius: 8px; }
+.stepper-bar li.done:has(.step-btn):hover { filter: brightness(.96); }
+.change-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 13px; color: var(--ink-2); }
+.change-row.top { margin: 14px 0 0; font-weight: 700; color: var(--ink); justify-content: space-between; }
+.link-btn { border: 0; background: none; padding: 0; font: inherit; font-weight: 800; color: var(--brand); cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.watch-tag { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; font-weight: 700; color: var(--ok-ink); }

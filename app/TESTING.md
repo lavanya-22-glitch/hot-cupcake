@@ -50,6 +50,7 @@ Before each full run, do Profile, Prototype tools, **Reset everything**, so old 
 8. The dark "Swiggy view" panel: orders, rider trips, fees collected, trip cost, what Swiggy covers, cost of the promise.
 9. The header says "Main gate · riders stop at the gate": riders never go to rooms.
 10. **Start a batch for another time** opens a batch at a later half hour.
+11. **Alert at N students:** on an open batch find "Alert me about this batch" and pick a number above the current count (for example 5 students). The card says "We will alert you when 5 or more students are in". Tap **3 more students join** (twice if needed): a toast "N students are in the 7:20 PM batch" slides in and the same message lands in Alerts. The Batches list shows "Alert at 5 students" on that batch. **Turn off the alert** removes it.
 
 ## 4. Learning busy mess days from orders (Batch insights) and the mess idea
 
@@ -76,7 +77,7 @@ Tab A is you (host), Tab B a friend, Tab C a co-host. Keep them open. For Tab B 
 3. **Co-host by link.** In the Co-hosts box tap **Invite a co-host**. You get a link, a QR, WhatsApp and Copy. Tap **Open invite as the co-host** (Tab C). It asks for a name and shows **Accept and co-host**. Accept. Tab A now lists the co-host next to you under "Hosts" and in the Co-hosts box. The co-host page shows where the plan stands, their share of the bill and the friend link to forward. Use the small x next to a co-host to remove them. The limit is 3. (**Add Riya (demo)** adds a co-host without a second tab.)
 4. Tab B: open the friend link, type a name, tap the blocks you are free, send. The page says how many taps it took.
 5. Tab A: **Add 4 demo replies** for a bigger group.
-6. **One tap:** **Plan it for me**. It picks the best time, the right format and a table that fits (or an order-in batch) and jumps to Confirm. Compare with the long way below.
+6. **One tap:** **Plan it for me**. It picks the best time, the right format and a table that fits (or an order-in batch) and jumps to Confirm. Nothing is booked yet. **Go back:** tap any finished step in the progress bar (Replies, Time, Place), or use "Change the time" / "Change the place" on the Confirm page. Going back clears the confirmations, because the plan changed. Compare with the long way below.
 7. **The long way, with your own time:** tap **See the best times** or **Set the time myself**. "Suggested times" are ranked with a Best tag. Below them is **Choose your own time**: pick a day, a start hour and 2, 3 or 4 hours. It shows how many look free and who may not make it. **Use this time** asks everyone who replied, even those who were busy then.
 8. Dine out: places with photos, budget row, free table booking and prepaid student packs. Choose one.
 9. Tab B: refresh the friend page, tap the green **I'm in**. In Tab A the others show "waiting".
@@ -116,7 +117,7 @@ Tab A is you (host), Tab B a friend, Tab C a co-host. Keep them open. For Tab B 
 1. Reload the page in the middle of an event: it keeps its state.
 2. Open two tabs as the same user and change something in one: the other updates within a couple of seconds.
 3. Profile, Prototype tools: **Clear events and pools** removes events and pools but keeps your profile. **Reset everything** wipes all.
-4. Test pages: http://localhost:5173/tests/index.html should say 32/32 passed, http://localhost:5173/tests/plans.html should say 25/25 passed.
+4. Test pages: http://localhost:5173/tests/index.html should say 32/32 passed, http://localhost:5173/tests/plans.html should say 26/26 passed.
 
 ## Things that are simulated (say so in the video or deck)
 

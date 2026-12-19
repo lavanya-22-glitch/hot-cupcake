@@ -26,7 +26,7 @@ import { renderJoinPage } from './ui/screens/join.js';
 import { renderCohost } from './ui/screens/cohost.js';
 import { renderPools, renderPool, renderMeter, meterFor } from './ui/screens/pools.js';
 import { initIdentity, isGuest, me as identity } from './core/identity.js';
-import { planPoolNudges, planKitNudges } from './domain/poolNudges.js';
+import { planPoolNudges, planKitNudges, planWatchNudges } from './domain/poolNudges.js';
 import { isoDate } from './domain/slots.js';
 
 initIdentity();
@@ -112,7 +112,8 @@ function todaysNudges(state = store.get(), date = now()) {
     prefs: p.poolPrefs, enabled: p.notifications.pool, pools: state.pools,
   });
   const kit = planKitNudges({ dateIso, hostel: p.hostel, exams: p.exams, nowDate: date, enabled: p.notifications.kit });
-  return [...old, ...pool, ...kit];
+  const watches = planWatchNudges({ state, now: date });
+  return [...old, ...pool, ...kit, ...watches];
 }
 
 function showToast(nudge) {
@@ -220,6 +221,8 @@ store.subscribe(() => {
 });
 
 store.subscribe(render);
+// A batch alert can be reached the moment someone joins, so check when state changes too.
+store.subscribe(() => { if (Object.keys(store.get().watches ?? {}).length) notify(now()); });
 onRouteChange(render);
 onClockChange((date) => { render(); notify(date); });
 setInterval(() => notify(now()), 15_000);

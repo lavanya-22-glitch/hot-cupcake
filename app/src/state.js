@@ -40,6 +40,7 @@ export const INITIAL_STATE = {
   slotJoins: {}, // simulated other students per slot id, for the demo
   events: {},    // shared with other tabs: friends' replies land here
   pools: {},     // pooled deliveries, created on first write
+  watches: {},   // batch alerts: { [poolId]: { threshold } }
   liveOrders: [], // reasons students gave for ordering, feeds the Mess Meter
 };
 
@@ -129,6 +130,16 @@ export const actions = {
       s.pools[spec.id] ??= newPool(spec);
       fn(s.pools[spec.id], s);
     });
+  },
+  watchBatch(poolId, threshold) {
+    store.update((s) => {
+      s.watches ??= {};
+      s.watches[poolId] = { threshold };
+      for (const k of Object.keys(s.firedNudges)) if (k.startsWith(`watch:${poolId}:`)) delete s.firedNudges[k];
+    });
+  },
+  unwatchBatch(poolId) {
+    store.update((s) => { if (s.watches) delete s.watches[poolId]; });
   },
   logOrderReason(entry) {
     store.update((s) => { s.liveOrders.push(entry); });

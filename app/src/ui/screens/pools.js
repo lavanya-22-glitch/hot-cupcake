@@ -66,6 +66,7 @@ export function renderPools(ctx) {
         h('div', {}, h('span', { class: 'fee' }, `₹${feeFor(count + (mine ? 0 : 1))}`), h('s', {}, `₹${POOL.TRIP_COST}`), ' delivery'),
         nt ? h('div', { class: 'tier' }, icon('trendDown', 14), `${plural(nt.more, 'more student')} brings it to ₹${nt.fee}`) : h('div', { class: 'tier' }, 'Lowest fee reached')) : null,
       phase === 'open' ? h('div', { class: 'drop-bar' }, h('i', { style: { width: `${Math.min(100, (count / (POOL.MIN_SIZE * 2)) * 100)}%` } })) : null,
+      ctx.state.watches?.[spec.id] ? h('div', { class: 'watch-tag' }, icon('bell', 13), `Alert at ${ctx.state.watches[spec.id].threshold} students`) : null,
       busy ? h('div', { class: 'mess-tag' }, icon('utensils', 13), `Mess day: your hostel usually orders more on ${DAY_LABELS[day]} ${d.kind}s`) : null);
   };
 
@@ -158,10 +159,29 @@ export function renderPool(ctx) {
             : section('This batch is closed', h('p', {}, 'Orders for this batch are closed.'),
               h('button', { class: 'btn block', onclick: () => navigate('pools') }, 'See other batches')),
 
+        phase === 'open' && !instant ? alertBlock(ctx, spec, count) : null,
         under ? underfill(spec, pool, nowMin) : null,
         pool.resolved ? note('ok', { guarantee: 'Fee guarantee applied: everyone pays as if the batch had the minimum size.', cancel: 'Batch cancelled. Nothing was charged.', roll: 'Moved to the next batch.' }[pool.resolved]) : null),
 
       h('aside', { class: 'side' }, opsPanel(eco), instant ? null : demoPanel(ctx, spec, pool, nowMin))));
+}
+
+// Ask to be told when the batch reaches a number of students.
+function alertBlock(ctx, spec, count) {
+  const w = ctx.state.watches?.[spec.id];
+  const fired = w && ctx.state.firedNudges[`watch:${spec.id}:${w.threshold}`];
+  const choices = [3, 4, 5, 6, 8, 10, 12].filter((n) => n > count).slice(0, 4);
+  return section('Alert me about this batch',
+    w
+      ? h('div', {},
+        h('div', { class: `hint-card ${fired ? 'ok' : ''}` }, icon(fired ? 'check' : 'bell', 16),
+          h('div', {}, fired ? `Alert sent: the batch reached ${w.threshold} students.` : `We will alert you when ${w.threshold} or more students are in. Right now: ${count}.`)),
+        h('div', { class: 'row-gap' },
+          h('button', { class: 'btn small', onclick: () => actions.unwatchBatch(spec.id) }, 'Turn off the alert'),
+          fired ? null : h('span', { class: 'muted' }, 'Tip: "3 more students join" in the controls triggers it.')))
+      : h('div', {},
+        h('p', { class: 'muted', style: { marginBottom: '10px' } }, count >= 12 ? 'This batch is already big.' : 'Not sure yet? Pick a number and we will tell you when that many students have joined, so you can decide then.'),
+        h('div', { class: 'opt-row' }, choices.map((n) => optChip(`${n} students`, false, () => actions.watchBatch(spec.id, n))))));
 }
 
 function hungryBlock(ctx, spec, pool) {

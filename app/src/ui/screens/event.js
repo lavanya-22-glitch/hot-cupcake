@@ -32,11 +32,33 @@ const left = (ms) => {
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 const STEPS = [['collecting', 'Replies'], ['shortlist', 'Time'], ['place', 'Place'], ['confirming', 'Confirm'], ['booked', 'Booked']];
-function stepper(ev) {
+
+// Go back to an earlier step without losing the replies. Anything chosen after that step is cleared,
+// and friends who already confirmed are asked again, because the plan they said yes to changed.
+function goBack(ctx, ev, key) {
+  const fresh = key === 'shortlist' ? slotsFor(ctx, ev) : null;
+  actions.mutateEvent(ev.id, (e) => {
+    e.status = key;
+    e.confirmations = {};
+    e.booking = null;
+    if (key === 'collecting') { e.slot = null; e.place = null; e.format = null; e.shortlist = []; }
+    if (key === 'shortlist') { e.slot = null; e.place = null; e.format = null; e.shortlist = fresh; }
+    if (key === 'place') { e.place = null; }
+  });
+}
+const CAN_GO_BACK = ['collecting', 'shortlist', 'place', 'confirming'];
+
+function stepper(ctx, ev) {
   if (ev.status === 'cancelled') return null;
   const at = ev.status === 'done' ? STEPS.length : STEPS.findIndex(([k]) => k === ev.status);
-  return h('ol', { class: 'stepper-bar', 'aria-label': 'Progress' }, STEPS.map(([k, l], i) =>
-    h('li', { class: i < at ? 'done' : i === at ? 'now' : '' }, h('i', {}, i < at ? icon('check', 12) : String(i + 1)), l)));
+  const back = CAN_GO_BACK.includes(ev.status);
+  return h('ol', { class: 'stepper-bar', 'aria-label': 'Progress' }, STEPS.map(([k, l], i) => {
+    const klass = i < at ? 'done' : i === at ? 'now' : '';
+    const inner = [h('i', {}, i < at ? icon('check', 12) : String(i + 1)), l];
+    return i < at && back
+      ? h('li', { class: klass }, h('button', { type: 'button', class: 'step-btn', title: `Go back to ${l}`, 'aria-label': `Go back to ${l}`, onclick: () => goBack(ctx, ev, k) }, inner))
+      : h('li', { class: klass, 'aria-current': i === at ? 'step' : null }, inner);
+  }));
 }
 
 export function renderEvent(ctx) {
@@ -57,7 +79,7 @@ export function renderEvent(ctx) {
       h('div', { class: 'lead' }, ev.title),
       h('div', { class: 'meta' }, icon('clock', 14), ev.slot ? slotLabel(ev.slot) : `Between ${dayLabel(ev.dates[0])} and ${dayLabel(ev.dates[ev.dates.length - 1])}`),
       h('div', { class: 'meta' }, icon('users', 14), `Hosts: ${hostNames(ev).join(', ')}`)),
-    stepper(ev),
+    stepper(ctx, ev),
     h('div', { class: 'event-grid' },
       h('div', { class: 'main-col' },
         ctx.route.params[1] === 'share' && ev.status === 'collecting' ? sharePanel(ev) : null,
@@ -198,8 +220,7 @@ function planForMe(ctx, ev) {
     } else {
       e.poolId = `evt-${e.id}`;
       e.place = null;
-      e.status = e.settings.confirmStep ? 'confirming' : 'booked';
-      if (e.status === 'booked') finishBooking(e);
+      e.status = 'confirming';
     }
   });
 }
@@ -254,6 +275,9 @@ function place(ctx, ev) {
   const people = hostIds(ev).length + slot.attendeeIds.length;
   const setFormat = (f) => actions.mutateEvent(ev.id, (e) => { e.format = f; });
   return h('div', {},
+    h('div', { class: 'change-row top' },
+      h('span', {}, slotLabel(slot)),
+      h('button', { class: 'link-btn', onclick: () => goBack(ctx, ev, 'shortlist') }, 'Change the time')),
     section('How do you want to do it?',
       h('div', { class: 'opt-row' },
         optChip([icon('utensils', 16), 'Dine out'], ev.format === 'dineout', () => setFormat('dineout')),
@@ -268,8 +292,7 @@ function applyPlace(e, r, dealKey, people, slot) {
     id: r.place.id, name: r.place.name, cuisine: r.place.cuisine, dealId: est.deal.id, dealTitle: est.deal.title,
     isFree: est.deal.isFree, perHead: est.perHead, people, total: est.total, hour: slot.start, travelMin: r.place.travelMin,
   };
-  e.status = e.settings.confirmStep ? 'confirming' : 'booked';
-  if (e.status === 'booked') finishBooking(e);
+  e.status = 'confirming'; // always a review step: nothing is booked until the host taps Book
 }
 
 function dineoutPicker(ctx, ev, people) {
@@ -345,8 +368,7 @@ function orderInSetup(ctx, ev) {
   const go = () => actions.mutateEvent(ev.id, (e) => {
     e.poolId = `evt-${e.id}`;
     e.place = null;
-    e.status = e.settings.confirmStep ? 'confirming' : 'booked';
-    if (e.status === 'booked') finishBooking(e);
+    e.status = 'confirming'; // always a review step
   });
   return section('Order in to the gate',
     h('p', {}, `Everyone eats where they are and the food comes to the ${GATE.name}.`),
@@ -363,22 +385,26 @@ function confirming(ctx, ev) {
   const have = hostIds(ev).length + yes;
   const waiting = attendees.filter((r) => !ev.confirmations[r.id]);
   const needMore = Math.max(0, q - have);
-  const blocked = ev.settings.bookAfterQuorum && needMore > 0;
+  const blocked = ev.settings.confirmStep && ev.settings.bookAfterQuorum && needMore > 0;
   const orderIn = ev.format === 'orderin';
   return h('div', {},
     section('The plan',
       planSummary(ev),
-      h('div', { class: 'progress-label' }, h('span', {}, `${have} confirmed (including hosts)`), h('span', {}, `need ${q}`)),
-      h('div', { class: 'meter' }, h('div', { class: 'meter-fill', style: { width: `${Math.min(100, Math.round((have / q) * 100))}%` } })),
-      h('div', { class: 'who' }, attendees.map((r) => {
+      h('div', { class: 'change-row' },
+        h('span', {}, 'Not what you wanted?'),
+        h('button', { class: 'link-btn', onclick: () => goBack(ctx, ev, 'shortlist') }, 'Change the time'),
+        h('button', { class: 'link-btn', onclick: () => goBack(ctx, ev, 'place') }, orderIn ? 'Change how to order' : 'Change the place')),
+      ev.settings.confirmStep ? h('div', { class: 'progress-label' }, h('span', {}, `${have} confirmed (including hosts)`), h('span', {}, `need ${q}`)) : note('info', 'Friends are not asked to confirm for this event. Check the plan, then book.'),
+      ev.settings.confirmStep ? h('div', { class: 'meter' }, h('div', { class: 'meter-fill', style: { width: `${Math.min(100, Math.round((have / q) * 100))}%` } })) : null,
+      ev.settings.confirmStep ? h('div', { class: 'who' }, attendees.map((r) => {
         const v = ev.confirmations[r.id];
         return h('span', { class: `chip ${v === 'yes' ? 'ok' : v === 'no' ? 'high' : ''}` }, `${r.name} · ${v === 'yes' ? 'in' : v === 'no' ? "can't" : 'waiting'}`);
-      })),
+      })) : null,
       h('button', { class: 'btn primary green block', disabled: blocked, onclick: () => actions.mutateEvent(ev.id, finishBooking) },
         blocked ? `Need ${plural(needMore, 'more confirmation')}` : orderIn ? 'Start ordering' : 'Book the table (simulated)'),
       orderIn && ev.orderBy !== 'common' ? coverEditor(ctx, ev) : null,
-      h('button', { class: 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { e.status = 'cancelled'; }) }, 'Cancel (nothing is booked yet)'),
-      h('p', { class: 'hint' }, 'We book only after enough friends confirm, because the booking cannot be changed once made.')),
+      h('button', { class: 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { e.status = 'cancelled'; }) }, 'Cancel this plan'),
+      h('p', { class: 'hint' }, 'We book only after enough friends confirm, because a booking cannot be changed once made. Until then you can go back and change anything.')),
     waiting.length ? h('div', { class: 'demo-tools' }, h('h3', {}, 'Demo'),
       h('button', { class: 'btn small', onclick: () => actions.mutateEvent(ev.id, (e) => { waiting.slice(0, 3).forEach((r) => { e.confirmations[r.id] = 'yes'; }); }) }, 'Simulate 3 confirmations')) : null);
 }
