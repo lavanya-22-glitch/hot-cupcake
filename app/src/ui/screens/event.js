@@ -1,13 +1,15 @@
 // Host dashboard for one event. The screen follows the event's stage:
 // collecting -> shortlist -> place -> confirming -> booked -> done.
 import { h, rupees } from '../dom.js';
-import { topBar, section, optChip, copyButton, qrPlaceholder } from '../components.js';
+import { topBar, section, optChip, copyButton, qrPlaceholder, note } from '../components.js';
+import { icon } from '../icons.js';
+import { photoEl } from '../../data/images.js';
 import { actions } from '../../state.js';
 import { navigate } from '../../core/router.js';
 import { guestLink } from '../../core/identity.js';
 import { FRIENDS, demoReply } from '../../data/friends.js';
 import { RESTAURANTS } from '../../data/mockCatalog.js';
-import { bestSlots, slotLabel, rangeLabel, hourLabel, isoDate } from '../../domain/slots.js';
+import { bestSlots, slotLabel, rangeLabel, hourLabel, isoDate, dayLabel } from '../../domain/slots.js';
 import {
   occasionById, STATUS_LABELS, hostIds, hostNames, repliesOf, deadlineMs, canCloseEarly, formatFor,
   formatReason, yesIds, headcount, quorum, amountHostsOwe, sharesFor, estimateDineout,
@@ -19,6 +21,7 @@ import { poolSpec, getPool, nowMinFor } from '../../domain/poolSpec.js';
 import { formatClock, minutesOfDay } from '../../domain/time.js';
 
 const ui = { budget: 400 };
+const placeImg = (url) => { const img = h('img', { src: url, alt: '', loading: 'lazy' }); img.addEventListener('error', () => img.remove()); return img; };
 
 const left = (ms) => {
   if (ms <= 0) return 'deadline passed';
@@ -39,14 +42,18 @@ export function renderEvent(ctx) {
   return h('div', { class: 'screen event fade-in' },
     topBar({ title: 'Event', back: true, right: h('span', { class: `chip st-${ev.status}` }, STATUS_LABELS[ev.status]) }),
     h('div', { class: 'event-hero' },
-      h('div', { class: 'eyebrow' }, `${o.icon} ${o.label}`),
+      photoEl(o.photo, { w: 1200 }),
+      h('div', { class: 'eyebrow' }, icon(o.icon, 14), o.label),
       h('div', { class: 'lead' }, ev.title),
-      h('div', { class: 'meta' }, ev.slot ? slotLabel(ev.slot) : `Between ${ev.dates[0]} and ${ev.dates[ev.dates.length - 1]}`),
-      h('div', { class: 'meta' }, `Hosts: ${hostNames(ev).join(', ')}`)),
-    ctx.route.params[1] === 'share' && ev.status === 'collecting' ? sharePanel(ev) : null,
-    (stages[ev.status] ?? collecting)(ctx, ev),
-    frictionCard(ev),
-    ev.status === 'cancelled' ? null : linkSection(ev));
+      h('div', { class: 'meta' }, icon('clock', 14), ev.slot ? slotLabel(ev.slot) : `Between ${dayLabel(ev.dates[0])} and ${dayLabel(ev.dates[ev.dates.length - 1])}`),
+      h('div', { class: 'meta' }, icon('users', 14), `Hosts: ${hostNames(ev).join(', ')}`)),
+    h('div', { class: 'event-grid' },
+      h('div', { class: 'main-col' },
+        ctx.route.params[1] === 'share' && ev.status === 'collecting' ? sharePanel(ev) : null,
+        (stages[ev.status] ?? collecting)(ctx, ev)),
+      h('aside', { class: 'side' },
+        ev.status === 'cancelled' ? null : linkSection(ev),
+        frictionCard(ev))));
 }
 
 // ---------- link and sharing ----------
@@ -91,8 +98,8 @@ function collecting(ctx, ev) {
       replies.length
         ? h('div', { class: 'who' }, replies.map((r) => h('span', { class: 'chip' }, r.name + (r.curfew ? ` · gate ${formatClock(r.curfew)}` : ''))))
         : h('p', { class: 'hint' }, 'No replies yet. Share the link above.'),
-      early ? h('div', { class: 'hint-card ok' }, 'Most friends have replied. You can close early and see the best times.') : null,
-      msLeft <= 0 ? h('div', { class: 'hint-card' }, 'The reply deadline has passed. Close and see the best times.') : null,
+      early ? note('ok', 'Most friends have replied. You can close early and see the best times.') : null,
+      msLeft <= 0 ? note('info', 'The reply deadline has passed. Close and see the best times.') : null,
       h('button', { class: 'btn primary block', disabled: !replies.length, onclick: () => shortlistNow(ctx, ev) },
         replies.length ? `See the best times (${plural(replies.length, 'reply')})` : 'Waiting for the first reply'),
       h('p', { class: 'hint' }, 'Nudge the group by sharing the link again; nobody needs to install anything.')));
@@ -113,17 +120,17 @@ function shortlist(ctx, ev) {
   const all = repliesOf(ev).length + base;
   return section('Best times',
     ev.shortlist.length === 0
-      ? h('div', {}, h('div', { class: 'hint-card warn' }, 'No time works for anyone yet. Wait for more replies or widen the days.'),
+      ? h('div', {}, note('warn', 'No time works for anyone yet. Wait for more replies or widen the days.'),
         h('button', { class: 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { e.status = 'collecting'; }) }, 'Back to collecting replies'))
       : h('div', {},
-        ev.shortlist.map((s, i) => h('div', { class: 'slot-card' },
+        ev.shortlist.map((s, i) => h('div', { class: `slot-card ${i === 0 ? 'best' : ''}` },
           h('div', { class: 'row-between' }, h('div', { class: 'big' }, slotLabel(s)), i === 0 ? h('span', { class: 'chip ok' }, 'Best') : null),
-          h('div', { class: 'count' }, `${s.attendeeIds.length + base} of ${all} can make it`),
+          h('div', { class: 'count' }, icon('users', 15), `${s.attendeeIds.length + base} of ${all} can make it`),
           s.missing.length
             ? h('div', { class: 'miss' }, `Can't: ${s.missing.map((m) => `${m.name}${m.reason === 'curfew' ? ' (gate closes)' : ''}`).join(', ')}`)
             : h('div', { class: 'miss' }, 'Everyone who replied can come'),
           h('div', { class: 'miss' }, formatReason(ev, s)),
-          h('button', { class: 'btn primary block', onclick: () => actions.mutateEvent(ev.id, (e) => { e.slot = s; e.format = formatFor(e, s); e.status = 'place'; }) }, 'Pick this time'))),
+          h('button', { class: i === 0 ? 'btn primary block' : 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { e.slot = s; e.format = formatFor(e, s); e.status = 'place'; }) }, 'Pick this time'))),
         h('button', { class: 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { e.status = 'collecting'; }) }, 'Wait for more replies')));
 }
 
@@ -135,8 +142,8 @@ function place(ctx, ev) {
   return h('div', {},
     section('How do you want to do it?',
       h('div', { class: 'opt-row' },
-        optChip('🍽 Dine out', ev.format === 'dineout', () => setFormat('dineout')),
-        optChip('🛵 Order in', ev.format === 'orderin', () => setFormat('orderin'))),
+        optChip([icon('utensils', 16), 'Dine out'], ev.format === 'dineout', () => setFormat('dineout')),
+        optChip([icon('drop', 16), 'Order in to the gate'], ev.format === 'orderin', () => setFormat('orderin'))),
       h('p', { class: 'hint' }, formatReason(ev, slot))),
     ev.format === 'dineout' ? dineoutPicker(ctx, ev, people) : orderInSetup(ctx, ev));
 }
@@ -155,20 +162,23 @@ function dineoutPicker(ctx, ev, people) {
       if (e.status === 'booked') finishBooking(e);
     });
   };
-  return section(`Places for ${people} people`,
+  return section(`Dine-out places for ${people} people`,
     h('div', { class: 'progress-label' }, h('span', {}, 'Budget per head'), h('span', {}, rupees(ui.budget))),
     h('div', { class: 'opt-row' }, [250, 400, 600].map((b) => optChip(rupees(b), ui.budget === b, () => { ui.budget = b; ctx.rerender(); }))),
     results.map((r) => h('div', { class: `place-card ${r.available ? '' : 'dim'}` },
-      h('div', { class: 'place-name' }, `${r.place.emoji} ${r.place.name}`),
-      h('div', { class: 'place-meta' }, `${r.place.cuisine} · ★ ${r.place.rating} · ${r.place.travelMin} min away · cost for two ${rupees(r.place.costForTwo)}`),
-      h('div', {}, r.available
-        ? h('span', { class: 'chip ok' }, `Table at ${hourLabel(slot.start)} available`)
-        : h('span', { class: 'chip high' }, `No table at ${hourLabel(slot.start)}${r.nearestHours.length ? `; try ${r.nearestHours.map(hourLabel).join(' or ')}` : ''}`),
-      r.fits ? null : h('span', { class: 'chip medium', style: { marginLeft: '6px' } }, 'Above budget')),
+      h('div', { class: 'place-img' }, r.place.imageUrl ? placeImg(r.place.imageUrl) : null,
+        r.available
+          ? h('span', { class: 'chip ok' }, icon('check', 12), `Table at ${hourLabel(slot.start)}`)
+          : h('span', { class: 'chip high' }, `No table at ${hourLabel(slot.start)}`)),
+      h('div', { class: 'place-body' },
+        h('div', { class: 'place-name' }, r.place.name),
+        h('div', { class: 'place-meta' }, h('span', { class: 'rating-dot' }, icon('star', 11)), `${r.place.rating} · ${r.place.cuisine} · ${r.place.travelMin} min away · ₹${r.place.costForTwo} for two`),
+        !r.available && r.nearestHours.length ? h('div', { class: 'muted' }, `Try ${r.nearestHours.map(hourLabel).join(' or ')}`) : null,
+        r.fits ? null : h('span', { class: 'chip medium' }, 'Above your budget')),
       h('div', { class: 'deal-row' },
-        h('div', {}, h('b', {}, 'Free booking'), h('div', { class: 'muted' }, `About ${rupees(r.free.perHead)} each, ${rupees(r.free.total)} total (estimate)`),
+        h('div', {}, h('b', {}, 'Free table booking'), h('div', { class: 'muted' }, `About ${rupees(r.free.perHead)} each, ${rupees(r.free.total)} total (estimate)`),
           r.free.discountHint ? h('div', { class: 'muted' }, `Student Rewards may save about ${rupees(r.free.discountHint)}; verify in the app`) : null),
-        h('button', { class: 'btn small', disabled: !r.available, onclick: () => choose(r, 'free') }, 'Choose')),
+        h('button', { class: 'btn small primary', disabled: !r.available, onclick: () => choose(r, 'free') }, 'Choose')),
       h('div', { class: 'deal-row' },
         h('div', {}, h('b', {}, r.pack.deal.title), h('div', { class: 'muted' }, `${rupees(r.pack.perHead)} each, fixed: ${rupees(r.pack.total)} total, no surprise bill`),
           h('div', { class: 'muted' }, r.pack.deal.desc)),
@@ -262,8 +272,8 @@ function booked(ctx, ev) {
 
   return h('div', {},
     section('Booked',
-      h('div', { class: 'hint-card ok' }, orderIn
-        ? `The pool is open until ${formatClock(cutoffOf(ev.slot.start * 60))}. Friends join with their own order.`
+      note('ok', orderIn
+        ? `The gate drop is open until ${formatClock(cutoffOf(ev.slot.start * 60))}. Friends join with their own order.`
         : `Table booked (simulated). Reference ${ev.booking.ref}. Friends are told the time and place.`),
       planSummary(ev),
       orderIn ? h('div', { class: 'stack' },
@@ -284,7 +294,7 @@ function booked(ctx, ev) {
             ev.pay.paid[id]
               ? h('span', { class: 'paid' }, 'Paid ✓')
               : h('button', { class: 'btn small', onclick: () => actions.mutateEvent(ev.id, (x) => { x.pay.paid[id] = true; }) }, id === ev.hostId ? 'Pay (demo)' : 'Mark paid (demo)'))),
-          custom && !chk.ok ? h('div', { class: 'hint-card warn' }, `Shares are off by ${rupees(Math.abs(chk.diff))}. They must add up to ${rupees(total)}.`) : null),
+          custom && !chk.ok ? note('warn', `Shares are off by ${rupees(Math.abs(chk.diff))}. They must add up to ${rupees(total)}.`) : null),
       h('p', { class: 'hint' }, 'Payment requests are simulated. A real version would use Swiggy payments and the Dineout bill flow.')),
 
     orderIn && Object.keys(ev.confirmations).length ? h('div', { class: 'demo-tools' }, h('h3', {}, 'Demo'),
@@ -346,7 +356,7 @@ function frictionCard(ev) {
   const c = ev.metrics.create;
   const mins = ev.booking ? Math.max(1, Math.round((new Date(ev.booking.at) - new Date(ev.createdAt)) / 60000)) : null;
   return h('div', { class: 'friction' },
-    h('b', {}, 'Friction meter (prototype)'),
+    h('b', {}, icon('clock', 16), 'Friction meter (prototype)'),
     h('ul', {},
       c ? h('li', {}, `Creating this event: ${plural(c.taps, 'tap')}, ${c.sec}s`) : null,
       avgTaps ? h('li', {}, `A friend's reply: ${avgTaps} taps, about ${avgSec}s (${plural(rs.length, 'real reply')})`) : h('li', {}, 'No timed friend replies yet. Use the friend view.'),

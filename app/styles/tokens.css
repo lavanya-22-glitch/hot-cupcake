@@ -1,28 +1,61 @@
-/* Design tokens. Change the brand here; components only use these variables. */
+/* Design tokens, following the Swiggy design brief: orange thread, charcoal text,
+   soft 8-16px rounding, light and dark themes. Components only use these variables. */
 :root {
-  --brand: #e8590c;
-  --brand-strong: #b8420a;
-  --brand-soft: #fff0e6;
-  --brand-grad: linear-gradient(135deg, #b8420a, #e8590c 60%, #ff8a3d);
-  --brand-shadow: rgb(232 89 12 / .3);
-  --accent: #f2b705;
-  --accent-soft: #fff7d6;
-  --danger: #dc2626;
-  --danger-soft: #fee2e2;
-  --ok: #16a34a;
-  --ok-soft: #dcfce7;
+  --brand: #fc8019;
+  --brand-strong: #e46d0a;
+  --brand-soft: #fff3e8;
+  --brand-grad: linear-gradient(135deg, #fc8019 0%, #ff9a3d 60%, #f3c334 135%);
+  --brand-shadow: rgb(252 128 25 / .30);
+  --accent: #f3c334;
+  --accent-soft: #fff8dc;
+  --danger: #d93f3f;
+  --danger-soft: #fde8e8;
+  --ok: #267e3e;
+  --ok-bright: #1ba672;
+  --ok-soft: #e6f4ea;
+  --info: #3b6fd4;
+  --info-soft: #e8effc;
 
-  --ink: #1c1917;
-  --ink-2: #57534e;
-  --ink-3: #a8a29e;
-  --line: #eeeae7;
+  --ink: #282c3f;
+  --ink-2: #686b78;
+  --ink-3: #93959f;
+  --line: #e9e9eb;
   --surface: #ffffff;
-  --surface-2: #ffffff;
-  --page: #f4f2f0;
+  --surface-2: #f8f8fa;
+  --sunken: #f1f1f6;
+  --page: #ffffff;
+  --glass: rgb(255 255 255 / .82);
 
-  --radius: 14px;
-  --radius-sm: 9px;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 16px rgb(0 0 0 / 0.07);
-  --font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
-  --nav-h: 64px;
+  --radius: 16px;
+  --radius-lg: 24px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 2px 6px rgb(40 44 63 / .05), 0 10px 28px rgb(40 44 63 / .08);
+  --shadow-sm: 0 1px 3px rgb(40 44 63 / .08);
+  --font: "Basis Grotesque Pro", "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --nav-h: 62px;
+  --head-h: 72px;
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --brand-soft: #2c1c0e;
+  --accent-soft: #2b2510;
+  --danger-soft: #331a1a;
+  --ok: #4cc26e;
+  --ok-soft: #14281b;
+  --info: #7ea2ee;
+  --info-soft: #17213a;
+  --ink: #e9e9eb;
+  --ink-2: #a8aab3;
+  --ink-3: #7d7f8b;
+  --line: #2a2e42;
+  --surface: #1a1a1a;
+  --surface-2: #202023;
+  --sunken: #171719;
+  --page: #121212;
+  --glass: rgb(26 26 28 / .82);
+  --shadow: 0 2px 6px rgb(0 0 0 / .3), 0 10px 28px rgb(0 0 0 / .35);
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / .4);
+  color-scheme: dark;
 }

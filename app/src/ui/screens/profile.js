@@ -1,7 +1,8 @@
-// Profile & settings: hostel, protein target, nudge timing, dislikes,
-// notification toggles, plus the demo clock used in presentations.
+// Profile: account summary, shortcuts, notification and event settings, and the
+// prototype tools (demo clock, reset) kept at the bottom.
 import { h } from '../dom.js';
-import { topBar, section, settingRow } from '../components.js';
+import { icon } from '../icons.js';
+import { topBar, settingRow } from '../components.js';
 import { SETTING_META } from '../../domain/event.js';
 import { actions, store } from '../../state.js';
 import { formatClock } from '../../domain/time.js';
@@ -15,86 +16,78 @@ function nextWeekday(dow, hh, mm) {
   return d;
 }
 
+const row = (ic, title, sub, href) => h('a', { class: 'menu-row', href },
+  h('span', { class: 'menu-ic' }, icon(ic, 20)),
+  h('span', { class: 'menu-text' }, h('b', {}, title), h('small', {}, sub)),
+  icon('chevronRight', 18));
+
 export function renderProfile(ctx) {
   const p = ctx.state.profile;
   const field = (label, input, hint) => h('label', { class: 'field' }, h('span', {}, label), input, hint ? h('small', {}, hint) : null);
-
+  const toggle = (label, checked, onchange, hint) => h('label', { class: 'field toggle' }, h('span', {}, label),
+    h('input', { type: 'checkbox', checked, onchange: (e) => onchange(e.target.checked) }), hint ? h('small', {}, hint) : null);
   const jump = (hhmm) => { const [hh, mm] = hhmm.split(':').map(Number); setTimeOfDay(hh, mm); };
+  const card = (title, ...kids) => h('section', { class: 'section' }, h('h2', { class: 'section-title' }, title), ...kids);
 
-  return h('div', { class: 'screen profile' },
+  return h('div', { class: 'screen profile fade-in' },
     topBar({ title: 'Profile' }),
     h('div', { class: 'profile-hero' },
       h('span', { class: 'avatar' }, p.name[0]),
       h('div', {},
         h('div', { class: 'profile-hero-name' }, p.name),
-        h('div', { class: 'profile-hero-sub' }, `${ctx.hostel.name} · ${p.dailyProteinTarget}g protein a day${p.vegOnly ? ' · veg' : ''}`))),
+        h('div', { class: 'profile-hero-sub' }, `${ctx.hostel.name}${ctx.hostel.curfew ? ` · gate closes ${formatClock(ctx.hostel.curfew)}` : ''}`))),
 
-    section('Demo clock',
-      h('div', { class: 'clock-now' }, ctx.now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
-        isShifted() ? h('span', { class: 'chip' }, 'demo time') : null),
-      h('div', { class: 'row-gap wrap' },
-        ['10:45', '11:00', '17:30', '18:00', '19:00', '20:00', '21:00'].map((t) =>
-          h('button', { class: 'btn small ghost', onclick: () => jump(t) }, formatClock(t))),
-        h('button', { class: 'btn small ghost', onclick: () => advanceMinutes(15) }, '+15 min'),
-        h('button', { class: 'btn small ghost', onclick: () => setDateTime(nextWeekday(4, 17, 30)) }, 'Next Thu 5:30 PM'),
-        h('button', { class: 'btn small ghost', onclick: () => setDateTime(nextWeekday(0, 18, 0)) }, 'Next Sun 6 PM'),
-        h('button', { class: 'btn small ghost', onclick: resetClock }, 'Real time')),
-      h('p', { class: 'hint' }, 'Jump the clock to see protein and curfew nudges fire before each mess meal.')),
+    h('div', { class: 'profile-grid' },
+      h('div', {},
+        h('div', { class: 'section menu-list' },
+          row('pin', 'My hostel and gate', `${p.hostel.locationLabel ?? 'Pinned on map'} · lunch ${formatClock(p.hostel.mealTimes.lunch)}, dinner ${formatClock(p.hostel.mealTimes.dinner)}`, '#/hostel'),
+          row('receipt', 'Orders', 'Past and current orders', '#/orders'),
+          row('chart', 'Gate insights', 'How your hostel orders through the week', '#/meter'),
+          row('utensils', 'Mess Top-Up (earlier idea)', 'Protein add-ons for mess meals', '#/topup')),
 
-    section('Hostel',
-      h('a', { class: 'hostel-summary', href: '#/hostel' },
-        h('div', {},
-          h('strong', {}, p.hostel.name),
-          h('div', { class: 'muted' }, `${p.hostel.locationLabel ?? 'Pinned on map'} · ${p.hostel.curfew ? `curfew ${formatClock(p.hostel.curfew)}` : 'no curfew'}`),
-          h('div', { class: 'muted' }, `Mess: lunch ${formatClock(p.hostel.mealTimes.lunch)} · dinner ${formatClock(p.hostel.mealTimes.dinner)}`)),
-        h('span', { class: 'btn small' }, 'Edit'))),
+        card('Notifications',
+          toggle('Gate drop alerts', p.notifications.pool, (v) => actions.updateProfile({ notifications: { ...p.notifications, pool: v } }),
+            'A heads-up when a drop at your gate is filling up and delivery gets cheaper.'),
+          toggle('Learn from my hostel\'s orders', p.poolPrefs.patterns, (v) => actions.updateProfile({ poolPrefs: { ...p.poolPrefs, patterns: v } }),
+            'Uses order patterns only. Nobody uploads a menu.'),
+          toggle('Exam-week night kit', p.notifications.kit, (v) => actions.updateProfile({ notifications: { ...p.notifications, kit: v } })),
+          'Notification' in window && Notification.permission === 'default'
+            ? h('button', { class: 'btn small', onclick: () => Notification.requestPermission().then(ctx.rerender) }, 'Allow phone notifications') : null),
 
-    section('Pools and alerts',
-      field('Weak-mess pool alerts', h('input', { type: 'checkbox', checked: p.notifications.pool,
-        onchange: (e) => actions.updateProfile({ notifications: { ...p.notifications, pool: e.target.checked } }) }),
-      'Needs your hostel\'s order patterns. Off means you only see pools when you open the tab.'),
-      field('Learn weak mess days from orders', h('input', { type: 'checkbox', checked: p.poolPrefs.patterns,
-        onchange: (e) => actions.updateProfile({ poolPrefs: { ...p.poolPrefs, patterns: e.target.checked } }) })),
-      field('Exam-week night kit alerts', h('input', { type: 'checkbox', checked: p.notifications.kit,
-        onchange: (e) => actions.updateProfile({ notifications: { ...p.notifications, kit: e.target.checked } }) })),
-      h('div', { class: 'field' }, h('span', {}, 'Next exam'),
-        h('input', { type: 'text', value: p.exams[0].name, 'aria-label': 'Exam name', onchange: (e) => actions.updateProfile({ exams: [{ ...p.exams[0], name: e.target.value || 'Exam' }] }) }),
-        h('input', { type: 'date', value: p.exams[0].date ?? '', 'aria-label': 'Exam date', onchange: (e) => actions.updateProfile({ exams: [{ ...p.exams[0], date: e.target.value || null }] }) }),
-        h('input', { type: 'time', value: p.exams[0].time, 'aria-label': 'Exam time', onchange: (e) => actions.updateProfile({ exams: [{ ...p.exams[0], time: e.target.value || '09:00' }] }) }),
-        h('small', {}, 'A night kit alert appears when an exam is within 36 hours.'))),
+        card('Next exam',
+          field('Name', h('input', { type: 'text', value: p.exams[0].name, onchange: (e) => actions.updateProfile({ exams: [{ ...p.exams[0], name: e.target.value || 'Exam' }] }) })),
+          h('div', { class: 'two' },
+            field('Date', h('input', { type: 'date', value: p.exams[0].date ?? '', onchange: (e) => actions.updateProfile({ exams: [{ ...p.exams[0], date: e.target.value || null }] }) })),
+            field('Time', h('input', { type: 'time', value: p.exams[0].time, onchange: (e) => actions.updateProfile({ exams: [{ ...p.exams[0], time: e.target.value || '09:00' }] }) }))),
+          h('p', { class: 'hint' }, 'A night kit alert appears when an exam is within 36 hours.'))),
 
-    section('Event defaults',
-      h('p', { class: 'hint' }, 'These apply to every new event. You can still change them per event.'),
-      SETTING_META.map((meta) => settingRow(meta, p.eventDefaults[meta.key], (v) => actions.updateEventDefaults({ [meta.key]: v })))),
+      h('div', {},
+        h('details', { class: 'section fold' },
+          h('summary', {}, h('span', {}, 'Event defaults'), icon('chevronDown', 18)),
+          h('p', { class: 'hint' }, 'These apply to every new event. You can still change them for one event.'),
+          SETTING_META.map((meta) => settingRow(meta, p.eventDefaults[meta.key], (v) => actions.updateEventDefaults({ [meta.key]: v })))),
 
-    section('Protein (earlier idea, parked)',
-      field('Daily protein target (g)', h('input', {
-        type: 'number', min: 30, max: 200, value: p.dailyProteinTarget,
-        onchange: (e) => actions.updateProfile({ dailyProteinTarget: Math.max(30, Number(e.target.value) || 60) }),
-      }), 'Rule of thumb: about 0.8–1g per kg of body weight.'),
-      field('Veg only', h('input', { type: 'checkbox', checked: p.vegOnly, onchange: (e) => actions.updateProfile({ vegOnly: e.target.checked }) })),
-      field('Mess dishes I avoid', h('input', {
-        value: p.dislikes.join(', '),
-        onchange: (e) => actions.updateProfile({ dislikes: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) }),
-      }), 'Used to judge whether tonight\'s mess looks weak.')),
+        h('details', { class: 'section fold' },
+          h('summary', {}, h('span', {}, 'Prototype tools'), icon('chevronDown', 18)),
+          h('div', { class: 'clock-now' }, ctx.now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+            isShifted() ? h('span', { class: 'chip' }, 'demo time') : null),
+          h('div', { class: 'row-gap' },
+            ['10:45', '17:30', '18:00', '19:00', '20:00', '21:00'].map((t) => h('button', { class: 'btn small', onclick: () => jump(t) }, formatClock(t))),
+            h('button', { class: 'btn small', onclick: () => advanceMinutes(15) }, '+15 min'),
+            h('button', { class: 'btn small', onclick: () => setDateTime(nextWeekday(4, 17, 30)) }, 'Next Thu 5:30 PM'),
+            h('button', { class: 'btn small', onclick: () => setDateTime(nextWeekday(0, 18, 0)) }, 'Next Sun 6 PM'),
+            h('button', { class: 'btn small', onclick: resetClock }, 'Real time')),
+          h('p', { class: 'hint' }, `Restaurants: ${ctx.catalog.label}. Jump the clock to see gate drop alerts fire.`),
+          h('div', { class: 'row-gap' },
+            h('button', { class: 'btn small', onclick: actions.resetNudges }, 'Clear alerts'),
+            h('button', { class: 'btn small', onclick: actions.resetEvents }, 'Clear events and pools'),
+            h('button', { class: 'btn small danger', onclick: () => { store.reset(); resetClock(); } }, 'Reset everything'))),
 
-    section('Nudges',
-      field('Remind me before a meal (minutes)', h('input', {
-        type: 'number', min: 30, max: 240, step: 15, value: p.leadMinutes,
-        onchange: (e) => actions.updateProfile({ leadMinutes: Number(e.target.value) || 90 }),
-      })),
-      field('Protein top-up nudges', h('input', { type: 'checkbox', checked: p.notifications.topup,
-        onchange: (e) => actions.updateProfile({ notifications: { ...p.notifications, topup: e.target.checked } }) })),
-      field('Curfew alerts', h('input', { type: 'checkbox', checked: p.notifications.curfew,
-        onchange: (e) => actions.updateProfile({ notifications: { ...p.notifications, curfew: e.target.checked } }) })),
-      'Notification' in window && Notification.permission === 'default'
-        ? h('button', { class: 'btn small', onclick: () => Notification.requestPermission().then(ctx.rerender) }, 'Allow phone notifications')
-        : null),
-
-    section('Data source',
-      h('p', { class: 'muted' }, `Restaurants: ${ctx.catalog.label}`),
-      h('div', { class: 'row-gap wrap' },
-        h('button', { class: 'btn small ghost', onclick: actions.resetNudges }, 'Clear sent nudges'),
-        h('button', { class: 'btn small ghost', onclick: actions.resetEvents }, 'Clear events and pools'),
-        h('button', { class: 'btn small danger', onclick: () => { store.reset(); resetClock(); } }, 'Reset demo'))));
+        h('details', { class: 'section fold' },
+          h('summary', {}, h('span', {}, 'Earlier idea: Mess Top-Up'), icon('chevronDown', 18)),
+          field('Daily protein target (g)', h('input', { type: 'number', min: 30, max: 200, value: p.dailyProteinTarget,
+            onchange: (e) => actions.updateProfile({ dailyProteinTarget: Math.max(30, Number(e.target.value) || 60) }) })),
+          toggle('Veg only', p.vegOnly, (v) => actions.updateProfile({ vegOnly: v })),
+          toggle('Protein top-up nudges', p.notifications.topup, (v) => actions.updateProfile({ notifications: { ...p.notifications, topup: v } })),
+          toggle('Curfew alerts', p.notifications.curfew, (v) => actions.updateProfile({ notifications: { ...p.notifications, curfew: v } }))))));
 }

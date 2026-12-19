@@ -1,25 +1,27 @@
-// Home: hostel address header, feature banners, craving carousel, filter
-// chips and the restaurant feed with curfew-aware labels.
+// Home: location, search, the three things this app adds (plans, gate drops,
+// exam-night kit), category circles, today's gate drops and the restaurant feed.
 import { h } from '../dom.js';
-import { restaurantCard, proteinMeter, levelChip, skeletonCards } from '../components.js';
-import { MEAL_LABELS, minutesOfDay, toMinutes, formatClock } from '../../domain/time.js';
-import { canBeatCurfew, curfewDeadline, nextOpenSlot, batchFeePerOrder } from '../../domain/delivery.js';
-import { messScore, isWeakMess } from '../../domain/proteinGap.js';
+import { icon } from '../icons.js';
+import { photoEl } from '../../data/images.js';
+import { restaurantCard, skeletonCards, featureCard, secHead } from '../components.js';
+import { minutesOfDay, formatClock } from '../../domain/time.js';
+import { canBeatCurfew } from '../../domain/delivery.js';
 import { navigate } from '../../core/router.js';
-import { habitualDrops, cutoffOf, autoPoolId, poolCount, feeFor } from '../../domain/pool.js';
+import { habitualDrops, cutoffOf, autoPoolId, poolCount, feeFor, poolPhase, POOL } from '../../domain/pool.js';
 import { poolSpec, getPool } from '../../domain/poolSpec.js';
 import { isoDate } from '../../domain/slots.js';
 
-const CRAVINGS = [
-  { label: 'Eggs', q: 'egg', emoji: '🥚', hue: 45 },
-  { label: 'Paneer', q: 'paneer', emoji: '🧀', hue: 140 },
-  { label: 'Chicken', q: 'chicken', emoji: '🍗', hue: 15 },
-  { label: 'Biryani', q: 'biryani', emoji: '🍛', hue: 30 },
-  { label: 'Rolls', q: 'roll', emoji: '🌯', hue: 330 },
-  { label: 'Dosa', q: 'dosa', emoji: '🥞', hue: 55 },
-  { label: 'Pizza', q: 'pizza', emoji: '🍕', hue: 5 },
-  { label: 'Shakes', q: 'shake', emoji: '🥤', hue: 200 },
-  { label: 'Maggi', q: 'maggi', emoji: '🍜', hue: 280 },
+const CATS = [
+  { label: 'Biryani', q: 'biryani', photo: 'biryaniPlate' },
+  { label: 'Pizza', q: 'pizza', photo: 'pizza3' },
+  { label: 'Burgers', q: 'burger', photo: 'burger2' },
+  { label: 'Dosa', q: 'dosa', photo: 'dosa' },
+  { label: 'Thali', q: 'thali', photo: 'thali' },
+  { label: 'Rolls', q: 'roll', photo: 'sandwich' },
+  { label: 'Noodles', q: 'noodle', photo: 'ramen' },
+  { label: 'Desserts', q: 'cake', photo: 'chocCake' },
+  { label: 'Shakes', q: 'shake', photo: 'chocShake' },
+  { label: 'Eggs', q: 'egg', photo: 'eggToast' },
 ];
 
 const FILTERS = [
@@ -27,95 +29,91 @@ const FILTERS = [
   { id: 'rating', label: 'Rating 4.0+', test: (r) => r.rating >= 4 },
   { id: 'fast', label: 'Under 30 mins', test: (r) => r.eta <= 30 },
   { id: 'veg', label: 'Pure veg', test: (r) => r.tags?.includes('Pure veg') },
+  { id: 'budget', label: 'Under ₹250 for two', test: (r) => r.priceForTwo && r.priceForTwo <= 250 },
 ];
 const activeFilters = new Set();
 
 export function renderHome(ctx) {
-  const { hostel, now, today, cache, state, route } = ctx;
+  const { hostel, now, cache, state, route } = ctx;
   const nowMin = minutesOfDay(now);
+  const today = isoDate(now);
   if (route.params[0] === 'curfew') activeFilters.add('curfew');
 
-  const upcoming = Object.entries(hostel.mealTimes)
-    .filter(([meal]) => meal !== 'snacks')
-    .find(([, time]) => toMinutes(time) > nowMin);
-  const nextMeal = upcoming?.[0] ?? null;
-  const analysis = nextMeal ? today.analyses[nextMeal] : null;
-  const dinnerScore = messScore(today.analyses.dinner, state.profile.dislikes);
-  const lastOrder = hostel.curfew ? curfewDeadline(hostel.curfew, 35) : null;
-  const nextDrop = habitualDrops(hostel).find((d) => cutoffOf(d.dropMin) > nowMin);
-  let nextPool = null;
-  if (nextDrop) {
-    const spec = poolSpec(state, autoPoolId(isoDate(now), nextDrop.dropMin));
+  // Gate drops for today, with live counts and fees
+  const drops = habitualDrops(hostel).map((d) => {
+    const spec = poolSpec(state, autoPoolId(today, d.dropMin));
     const pool = getPool(state, spec);
     const count = poolCount(pool, nowMin);
-    nextPool = { id: spec.id, dropMin: nextDrop.dropMin, count, fee: feeFor(count + 1) };
-  }
+    return { d, spec, count, phase: poolPhase(pool, nowMin), mine: pool.members.some((m) => m.id === ctx.me.id) };
+  });
+  const nextDrop = drops.find((x) => x.phase === 'open');
+  const eveningDrop = [...drops].reverse().find((x) => x.d.dropMin >= 18 * 60) ?? nextDrop;
 
-  const feed = (cache.restaurants ?? [])
+  const all = cache.restaurants ?? [];
+  const feed = all
     .map((r) => ({ r, ok: canBeatCurfew(hostel.curfew, r.eta, nowMin) }))
     .filter(({ r, ok }) => [...activeFilters].every((id) => FILTERS.find((f) => f.id === id).test(r, { ok })))
     .sort((a, b) => Number(b.ok) - Number(a.ok));
+  const top = [...all].sort((a, b) => b.rating - a.rating).slice(0, 6);
 
   const toggle = (id) => { activeFilters.has(id) ? activeFilters.delete(id) : activeFilters.add(id); if (id === 'curfew' && route.params[0]) navigate('home'); else ctx.rerender(); };
+  const card = (r, ok = true) => restaurantCard(r, {
+    drop: r.distanceKm <= 3,
+    warning: ok ? null : `Won't arrive before your ${formatClock(hostel.curfew)} curfew`,
+  });
 
   return h('div', { class: 'screen home fade-in' },
-    // Address header
     h('header', { class: 'home-head' },
-      h('div', { class: 'loc' },
-        h('a', { class: 'loc-row', href: '#/hostel', 'aria-label': `Delivering to ${hostel.name}. Change hostel location and timings` },
-          h('span', { class: 'loc-pin', 'aria-hidden': 'true' }, '➤'),
-          h('span', { class: 'loc-name' }, hostel.name),
-          h('span', { class: 'loc-caret', 'aria-hidden': 'true' }, '▾')),
-        h('div', { class: 'loc-sub' }, `${hostel.locationLabel ?? 'Pinned on map'}${hostel.curfew ? ` · closes ${formatClock(hostel.curfew)}` : ' · no curfew'}`)),
+      h('div', {},
+        h('a', { class: 'loc-row', href: '#/hostel', 'aria-label': `Delivering to ${hostel.name}. Change location` },
+          icon('pin', 20, 'loc-pin'), h('span', { class: 'loc-name' }, hostel.name), icon('chevronDown', 16)),
+        h('div', { class: 'loc-sub' }, `${hostel.locationLabel ?? 'Pinned on map'}${hostel.curfew ? ` · gate closes ${formatClock(hostel.curfew)}` : ''}`)),
       h('a', { class: 'avatar', href: '#/profile', 'aria-label': 'Profile' }, state.profile.name[0])),
 
-    h('form', { class: 'search', onsubmit: (e) => { e.preventDefault(); ctx.search(e.target.q.value); } },
-      h('span', { class: 'search-icon', 'aria-hidden': 'true' }, '⌕'),
-      h('input', { name: 'q', placeholder: 'Search dishes or restaurants', value: ctx.query ?? '', 'aria-label': 'Search' }),
-      ctx.query ? h('button', { type: 'button', class: 'search-clear', 'aria-label': 'Clear search', onclick: () => ctx.search('') }, '×') : null),
+    h('div', { class: 'home-search-wrap' },
+      h('form', { class: 'search', onsubmit: (e) => { e.preventDefault(); ctx.search(e.target.q.value); } },
+        icon('search', 18, 's-ic'),
+        h('input', { name: 'q', placeholder: 'Search for biryani, pizza, dosa', value: ctx.query ?? '', 'aria-label': 'Search' }),
+        ctx.query ? h('button', { type: 'button', class: 'search-clear', 'aria-label': 'Clear search', onclick: () => ctx.search('') }, icon('x', 18)) : null)),
 
-    // Feature banners (scroll-snap carousel)
-    h('div', { class: 'banners', role: 'list' },
-      banner('plans', 'Plans', 'Plan a treat with friends', 'Share a link, friends tap when they are free, we find the best time and place.', 'New event', 'plans/new'),
-      nextPool ? banner('pool', 'Gate pool', `₹${nextPool.fee} delivery at ${formatClock(nextPool.dropMin)}`,
-        `${nextPool.count} ${nextPool.count === 1 ? 'student is' : 'students are'} ordering for this drop. The fee only goes down as more join.`, 'See pools', `pool/${nextPool.id}`) : null,
-      banner('meter', 'Mess Meter', 'Is today a weak mess day?', 'Learned from what your hostel orders, with no menu upload.', 'See the meter', 'meter'),
-      hostel.curfew ? banner(isWeakMess(dinnerScore) ? 'curfew warn' : 'curfew', 'Curfew-aware ordering',
-        nowMin <= lastOrder ? `Order by ${formatClock(lastOrder)} tonight` : 'Curfew has passed tonight',
-        `${hostel.name} closes at ${formatClock(hostel.curfew)}. We hide what won't make it.`,
-        'Only in time', 'home/curfew') : null,
-      null),
+    ctx.query ? null : h('div', { class: 'features', role: 'list' },
+      featureCard({ photo: 'friendsDinner', tag: 'Plans', tagIcon: 'users', title: 'Plan a get-together',
+        body: 'Share one link. Friends tap when they are free, and we find the best time and place.', cta: 'Start a plan', route: 'plans/new' }),
+      featureCard({ photo: 'delivery', tag: 'Gate drops', tagIcon: 'drop',
+        title: nextDrop ? `Delivery at ₹${feeFor(nextDrop.count + 1)} to your gate` : 'Shared delivery to your gate',
+        body: 'Orders for the same gate and time ride together. The fee you see can only go down.', cta: 'See today\'s drops', route: 'pools' }),
+      featureCard({ photo: 'lecture', tag: 'Exam week', tagIcon: 'moon', title: 'Night kit before the gate closes',
+        body: 'Noodles, chai and snacks delivered ahead of curfew, so you can keep studying.',
+        cta: 'See the kit', route: eveningDrop ? `pool/${eveningDrop.spec.id}/join/kit` : 'pools' })),
 
-    // Craving carousel
-    h('section', { class: 'cravings-wrap' },
-      h('h2', { class: 'section-title' }, `${state.profile.name}, what are you craving?`),
-      h('div', { class: 'cravings', role: 'list' }, CRAVINGS.map((c) =>
-        h('button', { class: `craving ${ctx.query === c.q ? 'active' : ''}`, role: 'listitem', onclick: () => ctx.search(ctx.query === c.q ? '' : c.q) },
-          h('span', { class: 'craving-circle', style: { background: `radial-gradient(circle at 30% 30%, hsl(${c.hue} 90% 88%), hsl(${c.hue} 70% 72%))` } }, c.emoji),
-          h('span', { class: 'craving-label' }, c.label))))),
+    ctx.query ? null : h('section', {},
+      secHead('What\'s on your mind?'),
+      h('div', { class: 'cats' }, CATS.map((c) => h('button', { class: `cat ${ctx.query === c.q ? 'active' : ''}`, onclick: () => ctx.search(c.q) },
+        h('span', { class: 'cat-img' }, photoEl(c.photo, { w: 300 })), h('span', {}, c.label))))),
 
-    // Filters + feed
-    h('div', { class: 'filters', role: 'toolbar', 'aria-label': 'Filters' },
-      FILTERS.filter((f) => f.id !== 'curfew' || hostel.curfew).map((f) =>
-        h('button', { class: `filter ${activeFilters.has(f.id) ? 'on' : ''}`, 'aria-pressed': String(activeFilters.has(f.id)), onclick: () => toggle(f.id) },
-          f.label, activeFilters.has(f.id) ? ' ×' : ''))),
+    ctx.query ? null : h('section', {},
+      secHead('Gate drops today', { route: 'pools', label: 'See all' }),
+      h('div', { class: 'drops' }, drops.map(({ d, spec, count, phase, mine }) => h('a', { class: `drop-card ${phase === 'closed' ? 'off' : ''}`, href: `#/pool/${spec.id}` },
+        h('div', { class: 'drop-time' }, formatClock(d.dropMin)),
+        h('div', { class: 'drop-label' }, `${d.label} drop at the main gate`),
+        h('div', { class: 'drop-fee' }, h('b', {}, `₹${feeFor(count + (mine ? 0 : 1))}`), h('s', {}, '₹35'), h('span', { class: 'muted' }, 'delivery')),
+        h('div', { class: 'drop-bar' }, h('i', { style: { width: `${Math.min(100, (count / (POOL.MIN_SIZE * 2)) * 100)}%` } })),
+        h('div', { class: 'drop-meta' }, h('span', {}, `${count} ${count === 1 ? 'student' : 'students'}`),
+          h('span', {}, phase === 'open' ? `Order by ${formatClock(cutoffOf(d.dropMin))}` : mine ? 'You are in' : 'Closed')))))),
 
-    h('section', { class: 'feed' },
-      h('h2', { class: 'section-title' }, ctx.query ? `Results for “${ctx.query}”` : `${feed.length || ''} restaurants near ${hostel.name}`.trim()),
-      cache.restaurants === undefined ? skeletonCards(3)
+    ctx.query ? null : h('section', {},
+      secHead('Top picks near campus'),
+      h('div', { class: 'lane-scroll lane' }, cache.restaurants === undefined ? skeletonCards(3) : top.map((r) => card(r)))),
+
+    h('section', {},
+      secHead(ctx.query ? `Results for “${ctx.query}”` : `${feed.length || ''} restaurants delivering to ${hostel.name}`.trim()),
+      h('div', { class: 'filters', role: 'toolbar', 'aria-label': 'Filters' },
+        FILTERS.filter((f) => f.id !== 'curfew' || hostel.curfew).map((f) =>
+          h('button', { class: `filter ${activeFilters.has(f.id) ? 'on' : ''}`, 'aria-pressed': String(activeFilters.has(f.id)), onclick: () => toggle(f.id) },
+            f.label, activeFilters.has(f.id) ? icon('x', 13) : null))),
+      cache.restaurants === undefined
+        ? h('div', { class: 'grid' }, skeletonCards(4))
         : feed.length
-          ? feed.map(({ r, ok }) => restaurantCard(r, {
-            badge: !hostel.curfew ? null : ok ? `Beats ${formatClock(hostel.curfew)} curfew` : null,
-            warning: ok ? null : `Won't arrive before ${formatClock(hostel.curfew)} curfew`,
-          }))
+          ? h('div', { class: 'grid' }, feed.map(({ r, ok }) => card(r, ok)))
           : h('div', { class: 'empty' }, h('div', { class: 'empty-title' }, 'Nothing matches'), h('p', {}, 'Try removing a filter.'))));
-}
-
-function banner(kind, eyebrow, title, body, cta, route, extra = null) {
-  return h('button', { class: `banner ${kind}`, role: 'listitem', onclick: () => navigate(route) },
-    h('span', { class: 'banner-eyebrow' }, eyebrow),
-    h('span', { class: 'banner-title' }, title),
-    h('span', { class: 'banner-body' }, body),
-    extra,
-    h('span', { class: 'banner-cta' }, `${cta} →`));
 }

@@ -3,6 +3,7 @@
 // Swiggy search; the timings drive top-up nudges, batch drops and curfew alerts.
 import { h } from '../dom.js';
 import { topBar, section } from '../components.js';
+import { icon } from '../icons.js';
 import { actions } from '../../state.js';
 import { MEAL_LABELS, formatClock } from '../../domain/time.js';
 
@@ -87,7 +88,7 @@ export function renderHostel(ctx) {
       h('p', { class: 'hint' }, 'Drop the pin on your hostel gate. Restaurants, delivery times and top-ups come from Swiggy for this spot.'),
       mapView(hostel),
       h('div', { class: 'row-gap wrap' },
-        h('button', { class: 'btn small primary', onclick: () => useMyLocation(status) }, '◎ Use my current location')),
+        h('button', { class: 'btn small primary', onclick: () => useMyLocation(status) }, icon('pin', 14), 'Use my current location')),
       status,
       h('div', { class: 'coords' },
         h('label', {}, 'Lat', h('input', { type: 'number', step: '0.0001', value: hostel.lat,
@@ -103,11 +104,11 @@ export function renderHostel(ctx) {
           onchange: (e) => actions.updateHostel({ curfew: e.target.checked ? (hostel.lastCurfew ?? '20:00') : null, lastCurfew: hostel.curfew ?? hostel.lastCurfew }) })),
       hostel.curfew
         ? field('Gates close at', timeInput(hostel.curfew, (t) => actions.updateHostel({ curfew: t }), 'Curfew time'),
-          `We'll warn you before the last safe order time and hide restaurants that can't make it by ${formatClock(hostel.curfew)}.`)
+          `We'll warn you before the last safe order time and flag restaurants that can't make it by ${formatClock(hostel.curfew)}.`)
         : h('p', { class: 'hint' }, 'No curfew: curfew alerts and filters are turned off.')),
 
     section('Mess timings',
-      h('p', { class: 'hint' }, 'Top-up nudges go out before these, and hostel drops land just before the mess opens.'),
+      h('p', { class: 'hint' }, 'Gate drops land just before these times, so food is there when the mess opens.'),
       h('div', { class: 'meal-times' },
         Object.keys(MEAL_LABELS).map((meal) => field(MEAL_LABELS[meal],
           timeInput(hostel.mealTimes[meal], (t) => actions.setMealTime(meal, t), `${MEAL_LABELS[meal]} time`))))));

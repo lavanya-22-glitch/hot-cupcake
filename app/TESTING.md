@@ -4,11 +4,13 @@ Everything here is mock data on your own machine. Nothing is sent anywhere, and 
 
 ## Run it
 
+From the repository root (the folder that contains `serve.py`):
+
 ```powershell
-python -m http.server 5173 --directory app
+python serve.py
 ```
 
-Open http://localhost:5173. (The console shows a few "connection refused" lines: that is the optional Swiggy MCP proxy on port 8787, which is not running. The app falls back to sample restaurants.)
+Open http://localhost:5173. On a desktop screen you get the desktop layout. The phone button in the top bar (or the Desktop / Phone switch at the bottom left) shows the same app inside an iPhone frame, and the moon button switches light and dark. Food and restaurant photos are loaded from Unsplash, so you need internet; without it you see coloured blocks instead. (The console shows a few "connection refused" lines: that is the optional Swiggy MCP proxy on port 8787, which is not running. The app falls back to sample restaurants.)
 
 Domain tests: http://localhost:5173/tests/index.html (earlier work) and http://localhost:5173/tests/plans.html (events and pools).
 

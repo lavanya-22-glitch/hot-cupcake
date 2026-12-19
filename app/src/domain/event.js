@@ -3,11 +3,11 @@ import { dateRange } from './slots.js';
 import { splitEqual } from './split.js';
 
 export const OCCASIONS = [
-  { id: 'birthday', label: 'Birthday', icon: '🎂' },
-  { id: 'internship', label: 'Internship / job', icon: '💼' },
-  { id: 'result', label: 'Results or exams over', icon: '🎓' },
-  { id: 'farewell', label: 'Farewell', icon: '👋' },
-  { id: 'justus', label: 'Just us', icon: '🍕' },
+  { id: 'birthday', label: 'Birthday', icon: 'cake', photo: 'partyCake' },
+  { id: 'internship', label: 'Internship / job', icon: 'briefcase', photo: 'cafeWindow' },
+  { id: 'result', label: 'Results or exams over', icon: 'cap', photo: 'confetti' },
+  { id: 'farewell', label: 'Farewell', icon: 'heart', photo: 'toast' },
+  { id: 'justus', label: 'Just us', icon: 'smile', photo: 'pizza2' },
 ];
 export const occasionById = (id) => OCCASIONS.find((o) => o.id === id) ?? OCCASIONS[0];
 

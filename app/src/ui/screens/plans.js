@@ -1,7 +1,9 @@
 // Plans tab: your events, and the quick-create form. Creating needs one tap with
 // the defaults; everything else sits under "More options" as toggles.
 import { h } from '../dom.js';
-import { topBar, optChip, settingRow, emptyState } from '../components.js';
+import { icon } from '../icons.js';
+import { photoEl } from '../../data/images.js';
+import { topBar, optChip, settingRow } from '../components.js';
 import { actions } from '../../state.js';
 import { navigate } from '../../core/router.js';
 import {
@@ -18,10 +20,9 @@ export function eventCard(ev) {
   const o = occasionById(ev.occasion);
   const when = ev.slot ? slotLabel(ev.slot) : `${Object.keys(ev.replies).length} replies so far`;
   return h('button', { class: 'event-card', onclick: () => navigate(`e/${ev.id}`) },
-    h('div', { class: 'row-between' },
-      h('span', { class: 't' }, `${o.icon} ${ev.title}`),
-      h('span', { class: `chip st-${ev.status}` }, STATUS_LABELS[ev.status])),
-    h('div', { class: 'm' }, when));
+    h('div', { class: 'event-thumb' }, photoEl(o.photo, { w: 240 })),
+    h('div', {}, h('div', { class: 't' }, ev.title), h('div', { class: 'm' }, `${o.label} · ${when}`)),
+    h('span', { class: `chip st-${ev.status}` }, STATUS_LABELS[ev.status]));
 }
 
 export function renderPlans(ctx) {
@@ -37,13 +38,18 @@ export function renderPlans(ctx) {
 
   return h('div', { class: 'screen plans fade-in' },
     topBar({ title: 'Plans' }),
-    h('p', { class: 'sub pad' }, 'Birthday, internship treat, results party, or just us. Friends tap when they are free; we find the best time.'),
-    h('div', { class: 'fab' }, h('button', { class: 'btn primary block', onclick: () => navigate('plans/new') }, '＋ New event')),
-    mine.length === 0
-      ? emptyState('No events yet', 'Create one and share the link in your group chat.')
-      : null,
-    active.length ? h('div', {}, h('h2', { class: 'section-title pad', style: { marginTop: '18px' } }, 'Active'), active.map(eventCard)) : null,
-    past.length ? h('div', {}, h('h2', { class: 'section-title pad', style: { marginTop: '18px' } }, 'Memories'), past.map(eventCard)) : null);
+    h('div', { class: 'plans-hero' },
+      photoEl('friendsDinner', { w: 1200 }),
+      h('h2', {}, 'Getting everyone together, minus the group chat'),
+      h('p', {}, 'Share one link. Friends tap when they are free. We find the best time and place, and split the bill.'),
+      h('div', {}, h('button', { class: 'btn light', onclick: () => navigate('plans/new') }, icon('plus', 16), 'New event'))),
+    mine.length === 0 ? h('div', { class: 'plans-wrap' },
+      h('div', { class: 'steps3' },
+        h('div', {}, h('b', {}, '1. Share'), 'Post the link in your group. No login for friends.'),
+        h('div', {}, h('b', {}, '2. Pick'), 'We rank the best three times from everyone\'s replies.'),
+        h('div', {}, h('b', {}, '3. Book'), 'Dine out or order in. Co-hosts split the bill.'))) : null,
+    active.length ? h('div', { class: 'plans-wrap' }, h('h2', { class: 'section-title', style: { marginTop: '24px' } }, 'Upcoming'), h('div', { class: 'events-grid' }, active.map(eventCard))) : null,
+    past.length ? h('div', { class: 'plans-wrap' }, h('h2', { class: 'section-title', style: { marginTop: '24px' } }, 'Memories'), h('div', { class: 'events-grid' }, past.map(eventCard))) : null);
 }
 
 function renderNew(ctx) {
@@ -76,16 +82,16 @@ function renderNew(ctx) {
   return h('div', { class: 'screen new-event fade-in' },
     topBar({ title: 'New event', back: true }),
     h('section', { class: 'section' },
-      h('h2', { class: 'section-title' }, 'What is the occasion?'),
-      chips(OCCASIONS.map((o) => [o.id, `${o.icon} ${o.label}`]), form.occasion, (v) => { form.occasion = v; }),
-      h('h2', { class: 'section-title' }, 'Which days could work?'),
+      h('span', { class: 'q-label' }, 'What are we celebrating?'),
+      h('div', { class: 'occ-grid' }, OCCASIONS.map((o) =>
+        h('button', { type: 'button', class: `occ ${form.occasion === o.id ? 'on' : ''}`, 'aria-pressed': String(form.occasion === o.id), onclick: () => { form.occasion = o.id; ctx.rerender(); } },
+          photoEl(o.photo, { w: 400 }), h('span', {}, icon(o.icon, 16), o.label)))),
+      h('span', { class: 'q-label' }, 'Which days could work?'),
       chips([[3, 'Next 3 days'], [7, 'Next 7 days'], [10, 'Next 10 days']], form.days, (v) => { form.days = v; }),
-      h('h2', { class: 'section-title' }, 'Lunch or dinner?'),
-      chips([['dinner', 'Dinner'], ['lunch', 'Lunch'], ['any', 'Any time']], form.meal, (v) => { form.meal = v; })),
-
-    h('div', { class: 'pad' },
+      h('span', { class: 'q-label' }, 'Lunch or dinner?'),
+      chips([['dinner', 'Dinner'], ['lunch', 'Lunch'], ['any', 'Any time']], form.meal, (v) => { form.meal = v; }),
       h('button', { class: 'btn block', onclick: () => { form.more = !form.more; ctx.rerender(); }, 'aria-expanded': String(form.more) },
-        form.more ? 'Hide options' : 'More options (all have defaults)')),
+        form.more ? 'Hide options' : 'More options (all have defaults)', icon(form.more ? 'chevronDown' : 'chevronRight', 16))),
 
     form.more ? h('section', { class: 'section' },
       h('label', { class: 'field' }, h('span', {}, 'Event name'),

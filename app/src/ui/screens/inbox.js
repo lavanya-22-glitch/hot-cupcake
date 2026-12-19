@@ -9,7 +9,7 @@ export function renderInbox(ctx) {
   if (inbox.some((n) => !n.read)) queueMicrotask(actions.markInboxRead);
   if (!inbox.length) {
     return h('div', { class: 'screen' }, topBar({ title: 'Alerts' }),
-      emptyState('No alerts yet', 'Pool alerts for weak mess days and exam-night kits land here. Try the demo clock in Profile.', { route: 'profile', label: 'Open demo clock' }));
+      emptyState('No alerts yet', 'Pool alerts for weak mess days and exam-night kits land here. Try the demo clock in Profile.', { route: 'profile', label: 'Open demo clock' }, 'bell'));
   }
   return h('div', { class: 'screen inbox' },
     topBar({ title: 'Alerts' }),

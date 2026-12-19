@@ -20,9 +20,9 @@ export function planPoolNudges({ dateIso, day, hostel, analysis, prefs, enabled,
     out.push({
       id: `${dateIso}:pool:${drop.kind}`,
       type: 'pool', fireAt: cutoff - 60, expiresAt: cutoff,
-      title: `${DAY_NAMES[day]} ${drop.kind} looks weak near ${hostel.name}`,
-      body: `Orders from your hostel spiked in ${row.weeksAbove} of the last ${row.weeks} ${DAY_NAMES[day]} ${drop.kind}s. The ${formatClock(drop.dropMin)} pool at the main gate has about ${joined} students; the fee is ₹${feeFor(joined + 1)} instead of ₹35. (Demo order history.)`,
-      action: { route: `pool/${id}`, label: 'Open the pool' },
+      title: `${DAY_NAMES[day]} ${drop.kind} drop is filling up`,
+      body: `Your hostel usually orders in on ${DAY_NAMES[day]} ${drop.kind}s. The ${formatClock(drop.dropMin)} drop at the main gate has about ${joined} students, so delivery is ₹${feeFor(joined + 1)} instead of ₹35. (Demo order history.)`,
+      action: { route: `pool/${id}`, label: 'See the drop' },
     });
   }
   return out;
@@ -53,7 +53,7 @@ export function planKitNudges({ dateIso, hostel, exams, nowDate, enabled }) {
   const cutoff = cutoffOf(drop.dropMin);
   return [{
     id: `${dateIso}:kit`, type: 'kit', fireAt: cutoff - 90, expiresAt: cutoff,
-    title: `${exam.name} exam tomorrow: night kit before curfew`,
+    title: `${exam.name} exam soon: night kit before curfew`,
     body: `Studying late? A snack kit (noodles, chai, peanuts, fruit, water) can land at the main gate by ${formatClock(drop.dropMin)}, well before your hostel closes. Order by ${formatClock(cutoff)}.`,
     action: { route: `pool/${id}/join/kit`, label: 'See the night kit' },
   }];

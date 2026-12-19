@@ -2,22 +2,22 @@
 // slot), curfew check, and order placement.
 import { h, rupees } from '../dom.js';
 import { topBar, emptyState, section, vegMark } from '../components.js';
+import { icon } from '../icons.js';
 import { actions } from '../../state.js';
 import { minutesOfDay, MEAL_LABELS, formatClock } from '../../domain/time.js';
-import {
-  nextOpenSlot, batchFeePerOrder, canBeatCurfew, curfewDeadline, STANDARD_DELIVERY_FEE,
-} from '../../domain/delivery.js';
+import { canBeatCurfew, curfewDeadline, STANDARD_DELIVERY_FEE } from '../../domain/delivery.js';
+import { habitualDrops, autoPoolId, poolPhase, poolCount, feeFor, cutoffOf } from '../../domain/pool.js';
+import { poolSpec, getPool } from '../../domain/poolSpec.js';
+import { isoDate } from '../../domain/slots.js';
 import { navigate } from '../../core/router.js';
 
-// Deterministic "other students already in this slot" count for the demo.
-const seededJoins = (slotId) => 3 + ([...slotId].reduce((a, c) => a + c.charCodeAt(0), 0) % 6);
 
 export function renderCart(ctx) {
   const { cart, slotJoins } = ctx.state;
   if (!cart.items.length) {
     return h('div', { class: 'screen' }, topBar({ title: 'Cart' }),
-      emptyState('Your cart is empty', 'Add a protein top-up for your next mess meal, or browse restaurants.',
-        { route: 'topup', label: 'Plan a top-up' }));
+      emptyState('Your cart is empty', 'Add something from a restaurant, or join a gate drop to save on delivery.',
+        { route: 'home', label: 'Browse restaurants' }));
   }
 
   const nowMin = minutesOfDay(ctx.now);
@@ -25,9 +25,15 @@ export function renderCart(ctx) {
   const protein = cart.items.reduce((s, l) => s + (l.protein ?? 0) * l.qty, 0);
   const eta = cart.eta ?? 30;
 
-  const slot = nextOpenSlot(ctx.hostel, nowMin);
-  const joined = slot ? seededJoins(slot.id) + (slotJoins[slot.id] ?? 0) : 0;
-  const batchFee = slot ? batchFeePerOrder(joined + 1) : null;
+  // The gate drop offered here is the same one shown under Gate drops, so counts and fees agree.
+  const today = isoDate(ctx.now);
+  const open = habitualDrops(ctx.hostel)
+    .map((d) => ({ d, spec: poolSpec(ctx.state, autoPoolId(today, d.dropMin)) }))
+    .find((x) => poolPhase(getPool(ctx.state, x.spec), nowMin) === 'open');
+  const dropPool = open ? getPool(ctx.state, open.spec) : null;
+  const joined = dropPool ? poolCount(dropPool, nowMin) : 0;
+  const slot = open ? { id: open.spec.id, drop: open.d.dropMin, cutoff: cutoffOf(open.d.dropMin), label: open.d.label } : null;
+  const batchFee = slot ? feeFor(joined + 1) : null;
   const delivery = cart.delivery === 'batch' && slot ? 'batch' : 'standard';
   const fee = delivery === 'batch' ? batchFee : STANDARD_DELIVERY_FEE;
   const arrives = delivery === 'batch' ? slot.drop : nowMin + eta;
@@ -39,6 +45,16 @@ export function renderCart(ctx) {
     h('span', { class: 'delivery-fee' }, price));
 
   const place = () => {
+    if (delivery === 'batch') {
+      actions.mutatePool(open.spec, (p) => {
+        p.members = p.members.filter((m) => m.id !== ctx.me.id);
+        p.members.push({
+          id: ctx.me.id, name: ctx.me.name, restaurantName: cart.restaurantName,
+          items: cart.items.map((l) => ({ id: l.id, name: l.name, price: l.price, qty: l.qty })),
+          itemsTotal: subtotal, lockedFee: batchFee, joinedMin: nowMin,
+        });
+      });
+    }
     actions.placeOrder({
       id: `o${Date.now()}`,
       restaurantName: cart.restaurantName,
@@ -46,37 +62,39 @@ export function renderCart(ctx) {
       total: subtotal + fee,
       protein,
       delivery,
-      slotId: delivery === 'batch' ? slot.id : null,
+      slotId: null,
       placedAt: ctx.now.toISOString(),
       arrivesAt: arrives,
     });
-    navigate('orders');
+    navigate(delivery === 'batch' ? `pool/${slot.id}` : 'orders');
   };
 
   return h('div', { class: 'screen cart' },
-    topBar({ title: 'Cart' }),
+    topBar({ title: 'Cart', back: true }),
+    h('div', { class: 'cols' },
+    h('div', { class: 'col-main' },
     section(cart.restaurantName,
       cart.items.map((l) => h('div', { class: 'cart-line' },
         h('div', { class: 'cart-line-name' }, vegMark(l.veg), l.name,
           l.protein ? h('span', { class: 'muted' }, ` · ${l.protein * l.qty}g`) : null),
         h('div', { class: 'stepper' },
-          h('button', { onclick: () => actions.changeQty(l.id, -1), 'aria-label': `Remove one ${l.name}` }, '−'),
+          h('button', { onclick: () => actions.changeQty(l.id, -1), 'aria-label': `Remove one ${l.name}` }, icon('minus', 16)),
           h('span', {}, l.qty),
-          h('button', { onclick: () => actions.changeQty(l.id, 1), 'aria-label': `Add one ${l.name}` }, '+')),
+          h('button', { onclick: () => actions.changeQty(l.id, 1), 'aria-label': `Add one ${l.name}` }, icon('plus', 16))),
         h('div', { class: 'cart-line-price' }, rupees(l.price * l.qty))))),
 
-    protein ? h('div', { class: 'protein-total' }, `This order adds about ${protein}g protein`) : null,
-
     section('Delivery',
-      option('batch', slot ? `Hostel drop · ${MEAL_LABELS[slot.meal]}` : 'Hostel drop',
-        slot ? `Arrives ${formatClock(slot.drop)} with ${joined} others · order by ${formatClock(slot.cutoff)}` : 'No more drops today',
+      option('batch', slot ? `Gate drop · ${slot.label}` : 'Gate drop',
+        slot ? `Arrives ${formatClock(slot.drop)} with ${joined} ${joined === 1 ? "other" : "others"} · order by ${formatClock(slot.cutoff)}` : 'No more drops today',
         slot ? rupees(batchFee) : '—', !slot),
       option('standard', 'Standard delivery', `Arrives ~${formatClock(nowMin + eta)}`, rupees(STANDARD_DELIVERY_FEE), false)),
 
-    lateForCurfew ? h('div', { class: 'alert' },
+    lateForCurfew ? h('div', { class: 'alert', style: { margin: '12px 0 0' } },
       `This won't arrive before your hostel closes at ${formatClock(ctx.hostel.curfew)}. `,
       `Last safe order time for this restaurant was ${formatClock(curfewDeadline(ctx.hostel.curfew, eta))}.`) : null,
 
+    ),
+    h('div', { class: 'col-side' },
     section('Bill',
       h('div', { class: 'bill-row' }, h('span', {}, 'Item total'), h('span', {}, rupees(subtotal))),
       h('div', { class: 'bill-row' }, h('span', {}, delivery === 'batch' ? 'Delivery (shared trip)' : 'Delivery'), h('span', {}, rupees(fee))),
@@ -85,5 +103,6 @@ export function renderCart(ctx) {
 
     h('div', { class: 'sticky-cta' },
       h('button', { class: 'btn primary block', disabled: lateForCurfew, onclick: place },
-        lateForCurfew ? 'Pick the hostel drop or another restaurant' : `Place order · ${rupees(subtotal + fee)}`)));
+        lateForCurfew ? 'Pick the gate drop or another restaurant' : `Place order · ${rupees(subtotal + fee)}`)),
+    h('p', { class: 'hint pad' }, 'Prototype: no real order is placed.'))));
 }

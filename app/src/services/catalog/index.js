@@ -27,7 +27,7 @@ export function createCatalog(getLocation = () => APP_CONFIG.mcp.location) {
   };
 
   catalog.listRestaurants = withFallback('listRestaurants', (v) => !v?.length && false);
-  catalog.getRestaurant = withFallback('getRestaurant', (v) => !v);
+  catalog.getRestaurant = withFallback('getRestaurant', (v) => !v || !v.menu?.length);
   catalog.listTopUpItems = withFallback('listTopUpItems', (v) => !v?.length);
   return catalog;
 }

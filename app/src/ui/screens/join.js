@@ -2,6 +2,8 @@
 // Steps: name + availability -> wait -> "I'm in" -> details -> memory note.
 import { h, rupees } from '../dom.js';
 import { guestBar, optChip } from '../components.js';
+import { icon } from '../icons.js';
+import { photoEl } from '../../data/images.js';
 import { actions } from '../../state.js';
 import { navigate } from '../../core/router.js';
 import { updateGuest } from '../../core/identity.js';
@@ -25,10 +27,12 @@ export function renderJoinPage(ctx) {
   const reply = ev.replies[me.id];
   const o = occasionById(ev.occasion);
 
-  const head = h('div', { class: 'guest-card' },
-    h('div', { class: 'eyebrow' }, `${o.icon} ${o.label}`),
-    h('div', { class: 'lead' }, ev.title),
-    h('div', { class: 'muted' }, `Hosts: ${hostNames(ev).join(', ')}`));
+  const head = h('div', { class: 'guest-top' },
+    photoEl(o.photo, { w: 1200 }),
+    h('div', { class: 'guest-top-body' },
+      h('div', { class: 'eyebrow' }, icon(o.icon, 14), o.label),
+      h('div', { class: 'lead' }, ev.title),
+      h('div', { class: 'meta' }, `Hosted by ${hostNames(ev).join(' and ')}`)));
 
   const body = !me.name || !reply
     ? replyForm(ctx, ev)
@@ -121,7 +125,7 @@ function afterReply(ctx, ev, reply) {
 
   if (['collecting', 'shortlist'].includes(ev.status)) {
     return h('div', { class: 'guest-card' },
-      h('b', {}, 'Thanks, your times are in ✓'),
+      h('b', { class: 'q' }, 'Thanks, your times are in'),
       h('p', { class: 'muted' }, `${repliesOf(ev).length} friends have replied. The hosts will pick the best time and you will see it here.`),
       reply.metrics ? h('p', { class: 'hint' }, `Replying took you ${reply.metrics.taps} taps and about ${reply.metrics.sec}s.`) : null,
       h('button', { class: 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { delete e.replies[me.id]; }) }, 'Change my times'));
@@ -147,7 +151,7 @@ function afterReply(ctx, ev, reply) {
   if (ev.status === 'confirming') {
     return h('div', { class: 'guest-card' }, h('b', {}, 'Are you in?'), plan,
       h('p', { class: 'muted' }, `${hostIds(ev).length + yesIds(ev).length} confirmed. We book once ${quorum(ev)} are in, so nobody pays for an empty table.`),
-      mine ? h('div', { class: 'hint-card ok' }, mine === 'yes' ? "You're in ✓" : "You said you can't make it")
+      mine ? h('div', { class: 'hint-card ok' }, icon('check', 16), mine === 'yes' ? "You're in" : "You said you can't make it")
         : h('div', { class: 'row-gap' },
           h('button', { class: 'btn primary', onclick: () => actions.mutateEvent(ev.id, (e) => { e.confirmations[me.id] = 'yes'; }) }, "I'm in"),
           h('button', { class: 'btn', onclick: () => actions.mutateEvent(ev.id, (e) => { e.confirmations[me.id] = 'no'; }) }, "Can't make it")),
@@ -156,7 +160,7 @@ function afterReply(ctx, ev, reply) {
 
   if (ev.status === 'booked') {
     const going = mine === 'yes' || !ev.settings.confirmStep;
-    return h('div', { class: 'guest-card' }, h('b', {}, 'Booked'), plan,
+    return h('div', { class: 'guest-card' }, h('b', { class: 'q' }, 'Booked'), plan,
       going && ev.format === 'orderin'
         ? h('div', {},
           h('p', { class: 'muted' }, ev.cap ? `The hosts cover up to ${rupees(ev.cap)} of your order. The gate fee is about ₹${feeFor(Math.max(1, yesIds(ev).length))}.` : 'Order whatever you like; you pay for your own order.'),
