@@ -153,7 +153,7 @@ function afterReply(ctx, ev, reply) {
       h('p', { class: 'muted' }, `${hostIds(ev).length + yesIds(ev).length} confirmed. We book once ${quorum(ev)} are in, so nobody pays for an empty table.`),
       mine ? h('div', { class: 'hint-card ok' }, icon('check', 16), mine === 'yes' ? "You're in" : "You said you can't make it")
         : h('div', { class: 'row-gap' },
-          h('button', { class: 'btn primary', onclick: () => actions.mutateEvent(ev.id, (e) => { e.confirmations[me.id] = 'yes'; }) }, "I'm in"),
+          h('button', { class: 'btn primary green', onclick: () => actions.mutateEvent(ev.id, (e) => { e.confirmations[me.id] = 'yes'; }) }, "I'm in"),
           h('button', { class: 'btn', onclick: () => actions.mutateEvent(ev.id, (e) => { e.confirmations[me.id] = 'no'; }) }, "Can't make it")),
       mine ? h('button', { class: 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { delete e.confirmations[me.id]; }) }, 'Change my answer') : null);
   }

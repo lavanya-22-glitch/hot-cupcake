@@ -10,9 +10,10 @@
   --accent-soft: #fff8dc;
   --danger: #d93f3f;
   --danger-soft: #fde8e8;
-  --ok: #267e3e;
-  --ok-bright: #1ba672;
-  --ok-soft: #e6f4ea;
+  --ok: #0eaf79;
+  --ok-ink: #08805a;
+  --ok-bright: #0eaf79;
+  --ok-soft: #e1f6ee;
   --info: #3b6fd4;
   --info-soft: #e8effc;
 
@@ -42,8 +43,9 @@ html[data-theme="dark"] {
   --brand-soft: #34160a;
   --accent-soft: #2b2510;
   --danger-soft: #331a1a;
-  --ok: #4cc26e;
-  --ok-soft: #14281b;
+  --ok: #1fc995;
+  --ok-ink: #3ad6a4;
+  --ok-soft: #0f2a22;
   --info: #7ea2ee;
   --info-soft: #17213a;
   --ink: #e9e9eb;

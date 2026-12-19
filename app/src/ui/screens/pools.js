@@ -252,7 +252,7 @@ function renderJoin(ctx, spec, rid) {
           h('button', { 'aria-label': `Add ${it.name}`, onclick: () => adj(it.id, 1) }, icon('plus', 16)))))),
     cap && total ? h('div', { class: 'cap-note', style: { margin: '12px 16px 0' } }, `Hosts cover up to ${rupees(cap)} of your items. You pay ${rupees(Math.max(0, total - cap) + fee)}.`) : null,
     h('div', { class: 'sticky-cta' },
-      h('button', { class: 'btn primary block', disabled: !total, onclick: confirm },
+      h('button', { class: 'btn primary green block', disabled: !total, onclick: confirm },
         total ? `Join the drop · items ${rupees(total)} + gate fee ₹${fee}` : 'Pick at least one item')));
 }
 

@@ -102,7 +102,7 @@ export function renderCart(ctx) {
       h('div', { class: 'bill-row total' }, h('span', {}, 'To pay'), h('span', {}, rupees(subtotal + fee)))),
 
     h('div', { class: 'sticky-cta' },
-      h('button', { class: 'btn primary block', disabled: lateForCurfew, onclick: place },
+      h('button', { class: 'btn primary green block', disabled: lateForCurfew, onclick: place },
         lateForCurfew ? 'Pick the gate drop or another restaurant' : `Place order · ${rupees(subtotal + fee)}`)),
     h('p', { class: 'hint pad' }, 'Prototype: no real order is placed.'))));
 }

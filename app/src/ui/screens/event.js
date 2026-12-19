@@ -225,7 +225,7 @@ function confirming(ctx, ev) {
         const v = ev.confirmations[r.id];
         return h('span', { class: `chip ${v === 'yes' ? 'ok' : v === 'no' ? 'high' : ''}` }, `${r.name} · ${v === 'yes' ? 'in' : v === 'no' ? "can't" : 'waiting'}`);
       })),
-      h('button', { class: 'btn primary block', disabled: blocked, onclick: () => actions.mutateEvent(ev.id, finishBooking) },
+      h('button', { class: 'btn primary green block', disabled: blocked, onclick: () => actions.mutateEvent(ev.id, finishBooking) },
         blocked ? `Need ${plural(needMore, 'more confirmation')}` : orderIn ? 'Open the pool' : 'Book the table (simulated)'),
       h('button', { class: 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { e.status = 'cancelled'; }) }, 'Cancel (nothing is booked yet)'),
       h('p', { class: 'hint' }, 'We book only after enough friends confirm, because the booking cannot be changed once made.')),

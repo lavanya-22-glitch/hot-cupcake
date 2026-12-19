@@ -46,7 +46,7 @@ button { cursor: pointer; }
 
 /* ---------- Chips ---------- */
 .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); white-space: nowrap; color: var(--ink-2); }
-.chip.ok, .chip.st-booked, .chip.st-done { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.chip.ok, .chip.st-booked, .chip.st-done { background: var(--ok-soft); color: var(--ok-ink); border-color: transparent; }
 .chip.medium, .chip.st-collecting, .chip.st-shortlist, .chip.st-place, .chip.st-confirming { background: var(--accent-soft); color: #8a6a00; border-color: transparent; }
 html[data-theme="dark"] .chip.medium, html[data-theme="dark"] .chip.st-collecting, html[data-theme="dark"] .chip.st-shortlist, html[data-theme="dark"] .chip.st-place, html[data-theme="dark"] .chip.st-confirming { color: var(--accent); }
 .chip.high, .chip.st-cancelled { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
@@ -188,11 +188,11 @@ html[data-theme="dark"] .chip.medium, html[data-theme="dark"] .chip.st-collectin
 .drop-time { font-size: 24px; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
 .drop-label { color: var(--ink-2); font-size: 12px; margin-top: 4px; }
 .drop-fee { display: flex; align-items: baseline; gap: 6px; margin-top: 12px; }
-.drop-fee b { font-size: 18px; color: var(--ok); letter-spacing: -.02em; }
+.drop-fee b { font-size: 18px; color: var(--ok-ink); letter-spacing: -.02em; }
 .drop-fee s { color: var(--ink-3); font-size: 13px; }
 .drop-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 12px; color: var(--ink-2); }
 .drop-bar { height: 4px; border-radius: 2px; background: var(--sunken); overflow: hidden; margin-top: 8px; }
-.drop-bar i { display: block; height: 100%; background: var(--brand-grad); border-radius: 2px; }
+.drop-bar i { display: block; height: 100%; background: var(--ok); border-radius: 2px; }
 
 /* Filters */
 .filters { display: flex; gap: 8px; overflow-x: auto; padding: 10px 16px; scrollbar-width: none; }
@@ -234,7 +234,7 @@ html[data-theme="dark"] .chip.medium, html[data-theme="dark"] .chip.st-collectin
 .rhero-stats { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-weight: 700; font-size: 15px; }
 .rhero-cuisine { color: var(--brand-strong); font-weight: 700; margin-top: 6px; font-size: 14px; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .rhero-delivery { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 14px; font-weight: 600; }
-.rhero-ok { margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--ok); display: flex; gap: 6px; align-items: center; }
+.rhero-ok { margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--ok-ink); display: flex; gap: 6px; align-items: center; }
 .menu-section { margin-top: 12px; padding: 0 16px; }
 .menu-heading { font-size: 18px; padding: 20px 0 4px; }
 .item-row { display: flex; justify-content: space-between; gap: 16px; padding: 20px 0 30px; border-bottom: 1px solid var(--line); }
@@ -275,10 +275,10 @@ html[data-theme="dark"] .add-btn { color: var(--ok); }
 .delivery-text strong { font-size: 14px; color: var(--ink); }
 .delivery-fee { font-weight: 700; }
 .bill-row { display: flex; justify-content: space-between; padding: 5px 0; color: var(--ink-2); }
-.bill-row.save { color: var(--ok); font-weight: 600; }
+.bill-row.save { color: var(--ok-ink); font-weight: 600; }
 .bill-row.total { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 12px; font-weight: 700; font-size: 16px; color: var(--ink); }
 .alert { margin: 12px 16px 0; padding: 12px 14px; border-radius: var(--radius-md); background: var(--danger-soft); color: var(--danger); font-size: 13px; font-weight: 600; }
-.ok-box { margin: 12px 0; padding: 12px 14px; border-radius: var(--radius-md); background: var(--ok-soft); color: var(--ok); font-weight: 600; }
+.ok-box { margin: 12px 0; padding: 12px 14px; border-radius: var(--radius-md); background: var(--ok-soft); color: var(--ok-ink); font-weight: 600; }
 .sticky-cta { position: sticky; bottom: 0; padding: 14px 16px 10px; background: linear-gradient(transparent, var(--page) 28%); z-index: 6; }
 
 /* ---------- Orders, alerts, profile ---------- */
@@ -296,7 +296,18 @@ html[data-theme="dark"] .add-btn { color: var(--ok); }
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-weight: 600; font-size: 13px; }
 .field input:not([type=checkbox]), .field select, .field textarea { padding: 11px 12px; border-radius: var(--radius-md); border: 1px solid var(--line); background: var(--surface); font-weight: 400; font-size: 14px; }
 .field input:focus, .field select:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px var(--brand-soft); }
-.field input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--brand); }
+.btn.primary.green { background: var(--ok); border-color: var(--ok); color: #fff; }
+.btn.primary.green:hover { background: #0b9a69; border-color: #0b9a69; }
+.btn.primary.green.block { box-shadow: 0 8px 20px rgb(14 175 121 / .28); }
+/* iOS-style switch for every checkbox */
+input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; width: 48px; height: 28px; border-radius: 99px; background: #cfd1d9; position: relative; cursor: pointer; transition: background .2s; border: 0; margin: 0; }
+input[type=checkbox]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform .2s cubic-bezier(.3, .7, .3, 1); }
+input[type=checkbox]:checked { background: var(--ok); }
+input[type=checkbox]:checked::after { transform: translateX(20px); }
+input[type=checkbox]:focus-visible { outline: 3px solid var(--brand-soft); outline-offset: 2px; }
+input[type=checkbox]:disabled { opacity: .45; cursor: not-allowed; }
+html[data-theme="dark"] input[type=checkbox] { background: #4a4d5c; }
+html[data-theme="dark"] input[type=checkbox]:checked { background: var(--ok); }
 .field small { color: var(--ink-2); font-weight: 400; }
 .field.toggle, .field:has(> input[type=checkbox]) { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .field.toggle small { flex-basis: 100%; }
