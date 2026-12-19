@@ -1,11 +1,11 @@
 /* Design tokens, following the Swiggy design brief: orange thread, charcoal text,
    soft 8-16px rounding, light and dark themes. Components only use these variables. */
 :root {
-  --brand: #fc8019;
-  --brand-strong: #e46d0a;
-  --brand-soft: #fff3e8;
-  --brand-grad: linear-gradient(135deg, #fc8019 0%, #ff9a3d 60%, #f3c334 135%);
-  --brand-shadow: rgb(252 128 25 / .30);
+  --brand: #f64d04;
+  --brand-strong: #d93f00;
+  --brand-soft: #ffeee6;
+  --brand-grad: linear-gradient(135deg, #f64d04 0%, #ff6a0d 65%, #ff9a1f 130%);
+  --brand-shadow: rgb(246 77 4 / .30);
   --accent: #f3c334;
   --accent-soft: #fff8dc;
   --danger: #d93f3f;
@@ -39,7 +39,7 @@
 }
 
 html[data-theme="dark"] {
-  --brand-soft: #2c1c0e;
+  --brand-soft: #34160a;
   --accent-soft: #2b2510;
   --danger-soft: #331a1a;
   --ok: #4cc26e;

@@ -67,7 +67,7 @@
 .topup-upload .hint { margin: 8px 16px; }
 
 .meter { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
-.meter-fill { height: 100%; background: linear-gradient(90deg, #ffb26b, var(--brand)); border-radius: 99px; }
+.meter-fill { height: 100%; background: linear-gradient(90deg, #ff8a4d, var(--brand)); border-radius: 99px; }
 .chip.protein { background: var(--brand-soft); border-color: transparent; color: var(--brand-strong); }
 .chip.protein.est::before { content: "~"; }
 .chip.topup { background: var(--accent-soft); border-color: transparent; color: var(--ink); }
