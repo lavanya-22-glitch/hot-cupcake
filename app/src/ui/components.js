@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { photoEl } from '../data/images.js';
 import { navigate } from '../core/router.js';
 
-export const BRAND = { name: 'Campus', tag: 'a Swiggy concept' };
+export const BRAND = { name: 'Saath', tag: 'a Swiggy concept' }; // working name, to be decided by the team
 
 export const brandMark = (size = 20) => h('span', { class: 'brand-mark' }, icon('utensils', size));
 

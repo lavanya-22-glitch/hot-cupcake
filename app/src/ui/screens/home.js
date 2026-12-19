@@ -7,7 +7,7 @@ import { restaurantCard, skeletonCards, featureCard, secHead, avatarStack } from
 import { minutesOfDay, formatClock } from '../../domain/time.js';
 import { canBeatCurfew } from '../../domain/delivery.js';
 import { navigate } from '../../core/router.js';
-import { habitualDrops, cutoffOf, autoPoolId, poolCount, feeFor, poolPhase, POOL } from '../../domain/pool.js';
+import { habitualDrops, cutoffOf, autoPoolId, poolCount, feeFor, poolPhase, POOL, GATE } from '../../domain/pool.js';
 import { poolSpec, getPool } from '../../domain/poolSpec.js';
 import { isoDate } from '../../domain/slots.js';
 
@@ -25,7 +25,7 @@ const CATS = [
 ];
 
 const FILTERS = [
-  { id: 'curfew', label: 'Beats curfew', test: (r, c) => c.ok },
+  { id: 'curfew', label: 'Arrives before 10 PM', test: (r, c) => c.ok },
   { id: 'rating', label: 'Rating 4.0+', test: (r) => r.rating >= 4 },
   { id: 'fast', label: 'Under 30 mins', test: (r) => r.eta <= 30 },
   { id: 'veg', label: 'Pure veg', test: (r) => r.tags?.includes('Pure veg') },
@@ -59,7 +59,7 @@ export function renderHome(ctx) {
   const toggle = (id) => { activeFilters.has(id) ? activeFilters.delete(id) : activeFilters.add(id); if (id === 'curfew' && route.params[0]) navigate('home'); else ctx.rerender(); };
   const card = (r, ok = true) => restaurantCard(r, {
     drop: r.distanceKm <= 3,
-    warning: ok ? null : `Won't arrive before your ${formatClock(hostel.curfew)} curfew`,
+    warning: ok ? null : `Won't arrive before the gates close at ${formatClock(hostel.curfew)}`,
   });
 
   return h('div', { class: 'screen home fade-in' },
@@ -84,8 +84,8 @@ export function renderHome(ctx) {
       featureCard({ photo: 'delivery', tag: 'Batch orders', tagIcon: 'drop',
         title: nextDrop ? `Delivery at ₹${feeFor(nextDrop.count + 1)} to your gate` : 'Shared delivery to your gate',
         body: 'Orders to the same gate ride together. Your fee can only go down.', cta: 'See batches', route: 'pools' }),
-      featureCard({ photo: 'lecture', tag: 'Exam week', tagIcon: 'moon', title: 'Night kit before the gate closes',
-        body: 'Noodles, chai and snacks, delivered before curfew.',
+      featureCard({ photo: 'lecture', tag: 'Exam week', tagIcon: 'moon', title: 'Night kit before the gates close',
+        body: 'Noodles, chai and snacks, delivered before the gates close.',
         cta: 'See the kit', route: eveningDrop ? `pool/${eveningDrop.spec.id}/join/kit` : 'pools' })),
 
     ctx.query ? null : h('section', {},
@@ -97,7 +97,7 @@ export function renderHome(ctx) {
       secHead('Batch orders today', { route: 'pools', label: 'See all' }),
       h('div', { class: 'drops' }, drops.map(({ d, spec, count, phase, mine }) => h('a', { class: `drop-card ${phase === 'closed' ? 'off' : ''}`, href: `#/pool/${spec.id}` },
         h('div', { class: 'drop-time' }, formatClock(d.dropMin)),
-        h('div', { class: 'drop-label' }, `${d.label} batch at the main gate`),
+        h('div', { class: 'drop-label' }, `${d.label} batch · ${GATE.name}`),
         h('div', { class: 'drop-fee' }, h('b', {}, `₹${feeFor(count + (mine ? 0 : 1))}`), h('s', {}, '₹35'), h('span', { class: 'muted' }, 'delivery')),
         h('div', { class: 'drop-bar' }, h('i', { style: { width: `${Math.min(100, (count / (POOL.MIN_SIZE * 2)) * 100)}%` } })),
         h('div', { class: 'drop-meta' }, h('span', { class: 'drop-who' }, avatarStack(count, { max: 3, size: 22, you: mine }), `${count} in`),

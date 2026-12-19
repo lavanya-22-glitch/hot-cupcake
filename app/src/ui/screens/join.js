@@ -13,7 +13,7 @@ import {
 } from '../../domain/slots.js';
 import { occasionById, hostNames, repliesOf, quorum, yesIds, hostIds, coverText, coverOf } from '../../domain/event.js';
 import { formatClock } from '../../domain/time.js';
-import { feeFor, cutoffOf } from '../../domain/pool.js';
+import { feeFor, cutoffOf, GATE } from '../../domain/pool.js';
 
 let draft = { eventId: null, cells: new Set(), curfew: null, expanded: null };
 
@@ -136,7 +136,7 @@ function afterReply(ctx, ev, reply) {
   const plan = h('div', { class: 'stack' },
     h('div', { class: 'big', style: { fontWeight: 800, fontSize: '18px' } }, ev.slot ? slotLabel(ev.slot) : ''),
     ev.place ? h('div', {}, `${ev.place.name}, about ${ev.place.travelMin} min away`) : null,
-    ev.format === 'orderin' ? h('div', {}, ev.delivery === 'now' ? 'Order in to the main gate. You can order right now.' : `Order in to the main gate at ${formatClock(ev.slot.start * 60)}. Order by ${formatClock(cutoffOf(ev.slot.start * 60))}.`) : null,
+    ev.format === 'orderin' ? h('div', {}, ev.delivery === 'now' ? `Order in to ${GATE.name}. You can order right now.` : `Order in to ${GATE.name} at ${formatClock(ev.slot.start * 60)}. Order by ${formatClock(cutoffOf(ev.slot.start * 60))}.`) : null,
     ev.place ? h('div', { class: 'muted' }, `About ${rupees(ev.place.perHead)} each (estimate). ${hostNames(ev).join(' and ')} ${ev.settings.payMode === 'everyone' ? 'will share the bill with everyone' : hostNames(ev).length > 1 ? 'cover it' : 'covers it'}.`) : null);
 
   if (!inSlot) {

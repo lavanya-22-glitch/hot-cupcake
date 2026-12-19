@@ -1,35 +1,53 @@
-# Thaali · Mess Top-Up
+# Saath (working name) · Swiggy Food for Thought 2.0 prototype
 
-A food-delivery app prototype for **Swiggy Food for Thought 2.0** that adds three features for hostel students:
+> **Private. Do not share or publish.** The competition rules say the prototype and materials must not go public without Swiggy's approval.
+>
+> **Status (19 Dec 2026):** the prototype is built and being tested. The **deck and the demo video come later**, once testing is done and the survey numbers are in. The older deck and video under `pitch/` belong to the earlier Mess Top-Up concept and will be redone for the combined idea.
 
-1. **Mess menu → protein gap.** Students drop their mess menu as a PDF or photo (read with PDF text extraction, OCR, or optional Gemma AI) or paste it. The app estimates the protein in each meal and flags meals that fall short of the student's daily target.
-2. **Timed top-up nudges with hostel batch drops.** About 90 minutes before a light meal, the student gets a nudge such as "Dinner is light on protein. Add paneer bhurji (+18g) for ₹70?" Every top-up for a hostel arrives in one shared delivery just before the mess opens, so each student pays only part of one delivery trip.
-3. **Curfew-aware ordering.** The app knows each hostel's closing time. If tonight's mess looks weak, it sends "order by 7:15 to beat your 8:00 PM curfew" an hour before the last safe order time, and marks restaurants that can't deliver in time.
+A prototype of what Swiggy could build next for college students. Demo campus: **IIT Patna** (hostels, blocks and the two campus gates as described by the team). All data is mock, nothing real is booked, paid or ordered, and the name and logo mark are our own working versions.
 
-The look and name are our own. This is a feature concept to pitch to Swiggy, not a copy of Swiggy's app.
+## The idea in one line
+
+**Share one link, let the numbers do the work.** Friends tap their free times from one link (no login) and the app finds the best time and place. Students at the same gate pool their deliveries into one batch so everyone's fee falls as more join. What Swiggy learns from those orders feeds back into alerts for busy mess days and exam nights.
+
+## What the prototype does
+
+| Module | What it does |
+|---|---|
+| **Plans** (the hero) | One-tap event, share link or QR (WhatsApp ready), friends reply in about five taps, best three times ranked, host can choose their own time, **Plan it for me** in one tap and go back at any step, dine out (Dineout-shaped data) or order in, "I'm in" and quorum, split the bill, text-only memories, delete or cancel. Co-hosts join by invite link or QR. |
+| **Order in for an event** | Shared batch or order now, everyone orders from their phone or the host orders for everyone, and the host decides what to cover (own, up to a limit, or everything) at any time. |
+| **Batch orders** | Students at the same gate order for the same time, one rider takes the batch, the fee falls as more join (never rises for you), avatars show who is in, underfill choices, alert me when N students are in, a Swiggy-side cost view. |
+| **Batch insights and alerts** | Learns busy mess days from order patterns only (no menu upload), alerts like "Thursday dinner batch is filling up", plus an exam-week night kit before the gates close. |
+| **Mess Top-Up** | The earlier idea (protein add-ons for light mess meals). Still in the app under Profile and on the Batches page. |
+| **Look** | Swiggy-style design (flat orange, green for savings), desktop layout by default, optional iPhone frame, light and dark. |
+
+IIT Patna specifics in the app: six hostels (CV Raman, Aryabhatta, Kalam, Asima, Visvesvaraya, Married), blocks A to D, Gate 1 and Gate 2, riders deliver to outside the hostel until 10 PM, then the campus gates close for exits and outsiders. Standard delivery is assumed at about ₹35 and 30 to 45 minutes.
+
+## Why the group plan leads the pitch
+
+1. **It is the least crowded idea.** Our competitor scan (`docs/ideation`) found almost no repos for event time-voting or exam-week help, while pooling deliveries to the gate is the most copied theme. Leading with batches would make us look like everyone else.
+2. **A judge understands it in one line.** "Send one link, friends tap when they are free, it books the table" needs no explanation. Batch pricing needs a diagram.
+3. **It creates the demand for everything else.** A plan brings Dineout bookings, order-in batches (the pool gets its students from events) and order patterns that the mess insights learn from. The planner is the front door, batches and learning are the engine behind it.
+4. **It fits what Swiggy can ship first.** Plans plus Dineout need no new Swiggy capability. Group carts, pooled payments and scheduled orders do not exist yet, so those come in a later stage.
+5. **Students feel the pain.** Group plans stall in chats for days; the friction meter in the app measures the difference in taps and seconds.
 
 ## Run it
 
-Needs Python 3 (already on this PC). From this folder:
+Needs Python 3. From this folder:
 
 ```powershell
-python -m http.server 5173 --directory app
+python serve.py
 ```
 
-Then open http://localhost:5173. Set your hostel's map pin, curfew and mess timings in **Profile → Hostel → Edit**. The domain tests are at http://localhost:5173/tests/index.html (32 tests).
+Open http://localhost:5173. Photos load from Unsplash, so internet is needed. The console may show "connection refused" lines for the optional Swiggy proxy on port 8787; the app falls back to sample restaurants.
 
-**Live Swiggy data:** in a second terminal run `python proxy/swiggy_mcp_proxy.py serve` (run `... login` first, once). Restaurants, dishes and protein top-ups then come from Swiggy Food MCP, read-only. Without the proxy, the app quietly uses sample data. See [docs/MCP.md](docs/MCP.md).
+- **Step-by-step test guide:** [app/TESTING.md](app/TESTING.md)
+- **Domain tests:** http://localhost:5173/tests/index.html (32 tests, earlier work) and http://localhost:5173/tests/plans.html (26 tests, plans and batches)
+- **Live Swiggy data (optional):** `python proxy/swiggy_mcp_proxy.py serve` after a one-time `login`, see [docs/MCP.md](docs/MCP.md)
 
-## Demo script (about 2 minutes)
+## Earlier work in this repo
 
-1. **Home:** Kaveri Hostel (women's hostel, 8 PM curfew). You'll see the curfew banner and today's meal card with its protein gap.
-2. **Mess Top-Up tab:** today's meals, the week grid coloured by protein gap, and the scheduled nudges. **Edit menu → Use sample** shows the menu parser.
-3. **Profile → Demo clock → 6:00 PM:** the dinner top-up nudge drops in like a push notification.
-4. **Add top-up** opens the dinner breakdown and suggestions. Tap **Add** to go to the cart, where **Hostel drop** is preselected at ₹9 instead of ₹35. Place the order and watch the order tracker.
-5. **Profile:** add "Aloo" to *Mess dishes I avoid*, then set the clock to **6:20 PM**. The curfew alert fires ("Dinner looks weak tonight… order by 7:15 PM").
-6. **Home → Only in time** filters out restaurants that can't beat the curfew.
-
-**Reset demo** in Profile clears everything.
+The original **Mess Top-Up** concept (mess menu to protein gap, timed nudges, curfew-aware ordering) came first. Its deck, business case, survey and video are in `pitch/`, and the product notes are in `docs/`. They are kept as they were until we rebuild the pitch for the combined idea.
 
 ## Project layout
 
@@ -46,11 +64,15 @@ app/
       suggest.js             cheapest top-up that closes the gap
       delivery.js            curfew deadlines, batch slots, shared fees
       nudges.js              what to nudge today and when
-    data/                    demo hostels, sample menu, mock restaurant catalog
+      event.js, slots.js     events, best times, who covers what
+      pool.js, poolSpec.js   batch orders, fee ladder, alerts at N students
+      learn.js               busy mess days learned from order patterns
+    data/                    IIT Patna hostels and gates, sample menu, mock restaurants, photos, Dineout-shaped places
     services/
       catalog/               mock provider, Swiggy MCP provider, fallback wrapper
       notifier.js            fires due nudges → inbox, toast, browser notification
     ui/                      DOM helper, shared components, one file per screen
+      screens/               home, restaurant, cart, plans, event, join (friend page), cohost, pools (batches), profile ...
   tests/                     zero-dependency browser test runner
 docs/                        architecture, MCP integration, pitch
 ```

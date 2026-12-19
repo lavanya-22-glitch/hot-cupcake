@@ -31,7 +31,7 @@ Before each full run, do Profile, Prototype tools, **Reset everything**, so old 
 
 ## 2. Ordering like normal Swiggy
 
-0. The top bar shows your campus: "IIT Patna" with the hostel under it (Brahmaputra Hostel is demo data; change it in Profile, My hostel and gate, where you can also change the institute name).
+0. The top bar shows your campus: "IIT Patna" with the hostel under it (CV Raman Hostel, Block B is just the default; in Profile, My hostel and gate you can pick any of the six IIT Patna hostels, the block, and Gate 1 or Gate 2).
 1. Home, tap a restaurant (for example Dosa Plaza Express). You see a cover photo, rating, price for two, delivery time, an offer and "Arrives before your gate closes".
 2. Tap ADD on a dish, then use the stepper (minus, plus). A green "View cart" bar appears.
 3. Open the cart. Under Delivery you have "Batch order" and "Standard delivery". The bill changes with the choice, and the batch shows "You save vs standard".
@@ -124,7 +124,7 @@ Tab A is you (host), Tab B a friend, Tab C a co-host. Keep them open. For Tab B 
 - Other students in batches, friend replies marked demo, payments, bookings, the QR code and short links.
 - Dineout places, deals and slot availability are shaped like the Swiggy Dineout tools but are not live.
 - Fee, trip cost, cutoff and minimum size are assumptions (see docs/ideation/POOL-MODULE.md).
-- The order history behind Batch insights is generated. The hostel name Brahmaputra Hostel is a demo value.
+- The order history behind Batch insights is generated. Which hostel and block you are in is a demo default, and the mess timings are placeholders.
 - Real Swiggy has no group cart, scheduled order, pooled payment or sandbox, so those parts would need Swiggy to build them.
 
 ## Tips for recording the demo video later

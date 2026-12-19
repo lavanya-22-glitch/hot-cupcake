@@ -1,7 +1,7 @@
 // Host dashboard for one event. The screen follows the event's stage:
 // collecting -> shortlist -> place -> confirming -> booked -> done.
 import { h, rupees } from '../dom.js';
-import { topBar, section, optChip, copyButton, qrPlaceholder, shareRow, note } from '../components.js';
+import { topBar, section, optChip, copyButton, qrPlaceholder, shareRow, note, BRAND } from '../components.js';
 import { icon } from '../icons.js';
 import { photoEl } from '../../data/images.js';
 import { actions } from '../../state.js';
@@ -140,7 +140,7 @@ function cohostSection(ctx, ev) {
       h('div', { class: 'share-row' },
         h('div', { class: 'stack', style: { flex: 1, minWidth: 0 } },
           h('div', { class: 'link-box' }, h('code', {}, url)),
-          shareRow(url, `Co-host ${ev.title} with me on Campus. Tap to accept:`)),
+          shareRow(url, `Co-host ${ev.title} with me on ${BRAND.name}. Tap to accept:`)),
         qrPlaceholder(url)),
       h('div', { class: 'row-gap' },
         h('button', { class: 'btn small', onclick: () => window.open(url, '_blank') }, 'Open invite as the co-host'),
@@ -371,7 +371,7 @@ function orderInSetup(ctx, ev) {
     e.status = 'confirming'; // always a review step
   });
   return section('Order in to the gate',
-    h('p', {}, `Everyone eats where they are and the food comes to the ${GATE.name}.`),
+    h('p', {}, `Everyone eats where they are and the food comes to ${GATE.name}, right outside the hostel.`),
     orderModeEditor(ctx, ev),
     ev.orderBy === 'common' ? null : coverEditor(ctx, ev),
     h('button', { class: 'btn primary block', onclick: go }, 'Continue'));
@@ -425,7 +425,7 @@ function planSummary(ev) {
     lines.push(h('div', {}, `${ev.place.name} · ${ev.place.dealTitle}`),
       h('div', { class: 'muted' }, `About ${rupees(ev.place.perHead)} each, ${rupees(ev.place.total)} for ${ev.place.people} (estimate)`));
   } else {
-    lines.push(h('div', {}, ev.delivery === 'now' ? `Order in to the ${GATE.name}, ordering open now` : `Order in to the ${GATE.name}, batch at ${formatClock(ev.slot.start * 60)}`),
+    lines.push(h('div', {}, ev.delivery === 'now' ? `Order in to ${GATE.name}, ordering open now` : `Order in to ${GATE.name}, batch at ${formatClock(ev.slot.start * 60)}`),
       h('div', { class: 'muted' }, ev.orderBy === 'common' ? 'The hosts place one common order for everyone' : coverText(ev)));
   }
   return h('div', { class: 'stack', style: { marginBottom: '10px' } }, lines);

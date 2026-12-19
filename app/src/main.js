@@ -28,15 +28,28 @@ import { renderPools, renderPool, renderMeter, meterFor } from './ui/screens/poo
 import { initIdentity, isGuest, me as identity } from './core/identity.js';
 import { planPoolNudges, planKitNudges, planWatchNudges } from './domain/poolNudges.js';
 import { isoDate } from './domain/slots.js';
+import { GATE } from './domain/pool.js';
 
 initIdentity();
+
+// Older saved state: add the hostel, block and gate fields.
+if (!store.get().profile.hostel.gate) {
+  store.update((s) => {
+    const hs = s.profile.hostel;
+    hs.hostelKey ??= 'cv-raman'; hs.block ??= 'B'; hs.gate = 'Gate 1';
+    if (!/Hostel/.test(hs.name) || hs.name === 'Brahmaputra Hostel') hs.name = 'CV Raman Hostel, Block B';
+  });
+}
+// The pool code reads the gate name from one place; keep it in step with the student's choice.
+GATE.name = store.get().profile.hostel.gate ?? GATE.name;
+store.subscribe((s) => { GATE.name = s.profile.hostel.gate ?? GATE.name; });
 
 // Saved state from before the institute existed: add IIT Patna without wiping events.
 if (!store.get().profile.hostel.institute) {
   store.update((s) => {
     const hs = s.profile.hostel;
     hs.institute = 'IIT Patna';
-    if (hs.name === 'My Hostel') hs.name = 'Brahmaputra Hostel';
+    if (hs.name === 'My Hostel' || hs.name === 'Brahmaputra Hostel') hs.name = 'CV Raman Hostel, Block B';
     if (hs.locationLabel === 'Central Bangalore') { hs.locationLabel = 'IIT Patna, Bihta'; hs.lat = 25.5357; hs.lng = 84.8512; }
   });
 }

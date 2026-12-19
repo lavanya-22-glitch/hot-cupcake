@@ -6,6 +6,7 @@ import { topBar, section } from '../components.js';
 import { icon } from '../icons.js';
 import { actions } from '../../state.js';
 import { MEAL_LABELS, formatClock } from '../../domain/time.js';
+import { HOSTELS, GATES, hostelById, hostelLabel } from '../../data/iitpatna.js';
 
 // Leaflet + OpenStreetMap tiles, loaded only when this screen first opens.
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/';
@@ -83,10 +84,18 @@ export function renderHostel(ctx) {
         value: hostel.institute ?? '', maxlength: 60, placeholder: 'e.g. IIT Patna',
         onchange: (e) => actions.updateHostel({ institute: e.target.value.trim() || 'IIT Patna' }),
       })),
-      field('Hostel name', h('input', {
-        value: hostel.name, maxlength: 40, placeholder: 'e.g. Brahmaputra Hostel',
-        onchange: (e) => actions.updateHostel({ name: e.target.value.trim() || 'Hostel' }),
-      }))),
+      h('div', { class: 'two' },
+        field('Hostel', h('select', { onchange: (e) => {
+          const hh = hostelById(e.target.value);
+          actions.updateHostel({ hostelKey: hh.id, block: hh.blocks[0] ?? null, name: hostelLabel(hh.id, hh.blocks[0] ?? null) });
+        } }, HOSTELS.map((x) => h('option', { value: x.id, selected: x.id === (hostel.hostelKey ?? 'cv-raman') }, x.name)))),
+        hostelById(hostel.hostelKey).blocks.length
+          ? field('Block', h('select', { onchange: (e) => actions.updateHostel({ block: e.target.value, name: hostelLabel(hostel.hostelKey, e.target.value) }) },
+            hostelById(hostel.hostelKey).blocks.map((bl) => h('option', { value: bl, selected: bl === hostel.block }, `Block ${bl}`))))
+          : null),
+      field('Campus gate for deliveries', h('select', { onchange: (e) => actions.updateHostel({ gate: e.target.value }) },
+        GATES.map((g) => h('option', { value: g, selected: g === (hostel.gate ?? 'Gate 1') }, g))),
+        'Riders come in through this gate and stop outside your hostel. Students at the same gate share a batch.')),
 
     section('Delivery location',
       h('p', { class: 'hint' }, 'Drop the pin on your hostel gate. Restaurants, delivery times and top-ups come from Swiggy for this spot.'),
@@ -101,15 +110,16 @@ export function renderHostel(ctx) {
           onchange: (e) => { const lng = Number(e.target.value); if (Math.abs(lng) <= 180) { moveMapTo(hostel.lat, lng); commitPin({ lat: hostel.lat, lng }, 'Typed coordinates'); } } }))),
       h('p', { class: 'hint' }, `${hostel.locationLabel ?? 'Pinned'} · ${hostel.lat.toFixed(4)}, ${hostel.lng.toFixed(4)}`)),
 
-    section('Curfew',
+    section('Gate closing time',
+      h('p', { class: 'hint' }, 'At IIT Patna, riders can deliver up to outside your hostel until 10 PM. After that the campus gates are closed: students cannot go out and nobody from outside can come in. Most hostels have no separate curfew.'),
       h('label', { class: 'field' },
-        h('span', {}, 'My hostel has a curfew'),
+        h('span', {}, 'Campus gates close for riders and exits'),
         h('input', { type: 'checkbox', checked: Boolean(hostel.curfew),
           onchange: (e) => actions.updateHostel({ curfew: e.target.checked ? (hostel.lastCurfew ?? '20:00') : null, lastCurfew: hostel.curfew ?? hostel.lastCurfew }) })),
       hostel.curfew
         ? field('Gates close at', timeInput(hostel.curfew, (t) => actions.updateHostel({ curfew: t }), 'Curfew time'),
           `We'll warn you before the last safe order time and flag restaurants that can't make it by ${formatClock(hostel.curfew)}.`)
-        : h('p', { class: 'hint' }, 'No curfew: curfew alerts and filters are turned off.')),
+        : h('p', { class: 'hint' }, 'Switched off: gate-closing alerts and filters are turned off.')),
 
     section('Mess timings',
       h('p', { class: 'hint' }, 'Batch orders land just before these times, so food is there when the mess opens.'),

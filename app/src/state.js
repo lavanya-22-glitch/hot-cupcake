@@ -14,7 +14,10 @@ export const INITIAL_STATE = {
     hostel: {
       id: 'my-hostel',
       institute: 'IIT Patna',
-      name: 'Brahmaputra Hostel',
+      hostelKey: 'cv-raman',
+      block: 'B',
+      gate: 'Gate 1',
+      name: 'CV Raman Hostel, Block B',
       type: 'Hostel',
       lat: 25.5357,
       lng: 84.8512,

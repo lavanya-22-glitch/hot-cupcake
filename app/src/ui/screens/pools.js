@@ -73,7 +73,7 @@ export function renderPools(ctx) {
   return h('div', { class: 'screen pools fade-in' },
     topBar({ title: 'Batch orders' }),
     h('div', { class: 'pool-hero' },
-      h('div', { class: 'eyebrow' }, icon('drop', 14), `${GATE.name} · riders stop at the gate`),
+      h('div', { class: 'eyebrow' }, icon('drop', 14), `${GATE.name} · riders stop outside your hostel`),
       h('div', { class: 'big' }, 'Order together, pay less'),
       h('div', { class: 'meta' }, 'Students at the same gate order for the same time. One rider takes the whole batch, so the more join, the lower everyone\'s delivery fee. The fee you see can only go down.')),
     h('div', { class: 'plans-wrap' },

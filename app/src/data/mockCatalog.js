@@ -11,7 +11,7 @@ const withPhotos = (list) => list.map((r) => ({
 
 const RAW = [
   {
-    id: 'r-anda', image: 'eggToast', offer: 'Items at ₹45', locality: 'Main Gate Road', name: 'Anda Junction', cuisine: 'Eggs, Rolls, Sandwiches', rating: 4.4, eta: 18, distanceKm: 0.8,
+    id: 'r-anda', image: 'eggToast', offer: 'Items at ₹45', locality: 'Main Gate Road', name: 'Anda Junction', cuisine: 'Eggs, Rolls, Sandwiches', rating: 4.4, eta: 32, distanceKm: 0.8,
     priceForTwo: 150, hue: 42, emoji: '🍳', tags: ['Top-Up partner'],
     menu: [
       { id: 'anda-boiled-4', image: 'eggToast', name: '4 Boiled Eggs', price: 48, veg: false, protein: 24, topup: true, desc: 'With salt & chaat masala' },
@@ -21,7 +21,7 @@ const RAW = [
     ],
   },
   {
-    id: 'r-paneer', image: 'paneerSizzler', offer: '20% off up to ₹50', locality: 'Library Chowk', name: 'Paneer Point', cuisine: 'North Indian, Tandoor', rating: 4.2, eta: 25, distanceKm: 1.4,
+    id: 'r-paneer', image: 'paneerSizzler', offer: '20% off up to ₹50', locality: 'Library Chowk', name: 'Paneer Point', cuisine: 'North Indian, Tandoor', rating: 4.2, eta: 35, distanceKm: 1.4,
     priceForTwo: 250, hue: 140, emoji: '🧀', tags: ['Top-Up partner', 'Pure veg'],
     menu: [
       { id: 'pp-bhurji-100', image: 'paneerPan', name: 'Paneer Bhurji 100g', price: 70, veg: true, protein: 18, topup: true, desc: 'Just the bhurji, no roti' },
@@ -32,7 +32,7 @@ const RAW = [
     ],
   },
   {
-    id: 'r-grill', image: 'tandoori', offer: 'Free delivery on ₹299+', locality: 'Sector 4 Market', name: 'Campus Grill House', cuisine: 'Tandoor, Kebabs, Biryani', rating: 4.3, eta: 32, distanceKm: 2.6,
+    id: 'r-grill', image: 'tandoori', offer: 'Free delivery on ₹299+', locality: 'Sector 4 Market', name: 'Tandoor Tales', cuisine: 'Tandoor, Kebabs, Biryani', rating: 4.3, eta: 38, distanceKm: 2.6,
     priceForTwo: 350, hue: 12, emoji: '🍗', tags: ['Top-Up partner'],
     menu: [
       { id: 'cg-tikka-q', image: 'tandoori', name: 'Chicken Tikka (quarter)', price: 99, veg: false, protein: 26, topup: true, desc: '6 pieces, mint chutney' },
@@ -42,7 +42,7 @@ const RAW = [
     ],
   },
   {
-    id: 'r-dairy', image: 'smoothie', offer: 'Buy 1 get 1 on shakes', locality: 'Main Gate Road', name: 'Gaushala Dairy Bar', cuisine: 'Shakes, Lassi, Desserts', rating: 4.5, eta: 15, distanceKm: 0.6,
+    id: 'r-dairy', image: 'smoothie', offer: 'Buy 1 get 1 on shakes', locality: 'Main Gate Road', name: 'Gaushala Dairy Bar', cuisine: 'Shakes, Lassi, Desserts', rating: 4.5, eta: 30, distanceKm: 0.6,
     priceForTwo: 120, hue: 200, emoji: '🥛', tags: ['Top-Up partner', 'Pure veg'],
     menu: [
       { id: 'gd-greek', image: 'smoothie', name: 'Greek Yogurt Cup', price: 50, veg: true, protein: 10, topup: true, desc: '150g, unsweetened' },
@@ -52,7 +52,7 @@ const RAW = [
     ],
   },
   {
-    id: 'r-maggi', image: 'ramen', offer: 'Open till 2 AM', locality: 'Hostel Lane', name: 'Midnight Maggi Co.', cuisine: 'Noodles, Chinese, Snacks', rating: 4.0, eta: 28, distanceKm: 1.9,
+    id: 'r-maggi', image: 'ramen', offer: 'Open till 2 AM', locality: 'Hostel Lane', name: 'Midnight Maggi Co.', cuisine: 'Noodles, Chinese, Snacks', rating: 4.0, eta: 36, distanceKm: 1.9,
     priceForTwo: 200, hue: 280, emoji: '🍜', tags: ['Late night'],
     menu: [
       { id: 'mm-cheese', image: 'ramen', name: 'Cheese Maggi', price: 80, veg: true, protein: 8, desc: 'Double masala, cheese' },
@@ -71,7 +71,7 @@ const RAW = [
     ],
   },
   {
-    id: 'r-dosa', image: 'dosa', offer: 'Items at ₹79', locality: 'Library Chowk', name: 'Dosa Plaza Express', cuisine: 'South Indian, Dosa, Idli', rating: 4.5, eta: 22, distanceKm: 1.1,
+    id: 'r-dosa', image: 'dosa', offer: 'Items at ₹79', locality: 'Library Chowk', name: 'Dosa Plaza Express', cuisine: 'South Indian, Dosa, Idli', rating: 4.5, eta: 34, distanceKm: 1.1,
     priceForTwo: 200, hue: 48, emoji: '', tags: ['Pure veg'],
     menu: [
       { id: 'dp-masala', image: 'dosa', name: 'Masala Dosa', price: 89, veg: true, desc: 'Crisp, potato masala, sambar, two chutneys' },
@@ -81,7 +81,7 @@ const RAW = [
     ],
   },
   {
-    id: 'r-burger', image: 'burger', offer: 'Flat ₹60 off', locality: 'Sector 4 Market', name: 'The Burger Barn', cuisine: 'Burgers, Fries, Shakes', rating: 4.2, eta: 24, distanceKm: 1.7,
+    id: 'r-burger', image: 'burger', offer: 'Flat ₹60 off', locality: 'Sector 4 Market', name: 'The Burger Barn', cuisine: 'Burgers, Fries, Shakes', rating: 4.2, eta: 34, distanceKm: 1.7,
     priceForTwo: 300, hue: 22, emoji: '', tags: [],
     menu: [
       { id: 'bb-classic', image: 'burger2', name: 'Classic Cheeseburger', price: 149, veg: false, desc: 'Double patty, cheddar, house sauce' },
@@ -91,7 +91,7 @@ const RAW = [
     ],
   },
   {
-    id: 'r-pizza', image: 'pizza3', offer: '2 pizzas at ₹299', locality: 'Old Town', name: 'Slice Society', cuisine: 'Pizza, Pasta, Garlic Bread', rating: 4.1, eta: 30, distanceKm: 2.8,
+    id: 'r-pizza', image: 'pizza3', offer: '2 pizzas at ₹299', locality: 'Old Town', name: 'Slice Society', cuisine: 'Pizza, Pasta, Garlic Bread', rating: 4.1, eta: 38, distanceKm: 2.8,
     priceForTwo: 450, hue: 8, emoji: '', tags: [],
     menu: [
       { id: 'ss-margherita', image: 'pizza2', name: 'Margherita', price: 199, veg: true, desc: '8 inch, fresh mozzarella, basil' },
@@ -101,7 +101,7 @@ const RAW = [
     ],
   },
   {
-    id: 'r-bakery', image: 'chocCake', offer: 'Free brownie on ₹249+', locality: 'Main Gate Road', name: 'Sweet Tooth Bakery', cuisine: 'Cakes, Desserts, Shakes', rating: 4.6, eta: 20, distanceKm: 0.9,
+    id: 'r-bakery', image: 'chocCake', offer: 'Free brownie on ₹249+', locality: 'Main Gate Road', name: 'Sweet Tooth Bakery', cuisine: 'Cakes, Desserts, Shakes', rating: 4.6, eta: 32, distanceKm: 0.9,
     priceForTwo: 250, hue: 330, emoji: '', tags: ['Pure veg'],
     menu: [
       { id: 'st-choc', image: 'chocCake', name: 'Chocolate Truffle Cake (500 g)', price: 449, veg: true, desc: 'Eggless, serves 4 to 5' },
@@ -111,7 +111,7 @@ const RAW = [
     ],
   },
   {
-    id: 'r-thali', image: 'papadThali', offer: 'Thali at ₹149', locality: 'Hostel Lane', name: 'The Thali Co.', cuisine: 'Thali, North Indian, Home style', rating: 4.3, eta: 26, distanceKm: 1.3,
+    id: 'r-thali', image: 'papadThali', offer: 'Thali at ₹149', locality: 'Hostel Lane', name: 'The Thali Co.', cuisine: 'Thali, North Indian, Home style', rating: 4.3, eta: 36, distanceKm: 1.3,
     priceForTwo: 280, hue: 35, emoji: '', tags: ['Pure veg'],
     menu: [
       { id: 'tc-veg', image: 'papadThali', name: 'Veg Thali', price: 149, veg: true, desc: '2 sabzi, dal, rice, 4 roti, sweet' },
@@ -121,7 +121,7 @@ const RAW = [
     ],
   },
   {
-    id: 'r-wok', image: 'friedRice', offer: '15% off up to ₹75', locality: 'Sector 4 Market', name: 'Wok and Roll', cuisine: 'Chinese, Noodles, Momos', rating: 4.0, eta: 27, distanceKm: 2.0,
+    id: 'r-wok', image: 'friedRice', offer: '15% off up to ₹75', locality: 'Sector 4 Market', name: 'Wok and Roll', cuisine: 'Chinese, Noodles, Momos', rating: 4.0, eta: 36, distanceKm: 2.0,
     priceForTwo: 320, hue: 355, emoji: '', tags: ['Late night'],
     menu: [
       { id: 'wr-rice', image: 'friedRice', name: 'Schezwan Fried Rice', price: 139, veg: true, desc: 'Full plate, spicy' },
