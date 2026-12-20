@@ -483,7 +483,8 @@ html[data-theme="dark"] input[type=checkbox]:checked { background: var(--ok); }
 .toast .row-gap { margin-top: 8px; }
 .wg-cell { font-size: 15px; }
 
-/* Four feature cards on desktop (Plans, Batches, Exam week, Mess Top-Up): two by two. */
+/* Feature cards stay a sideways slider on desktop too: about two and a half cards in view. */
 @container app (min-width: 900px) {
-  .features { grid-template-columns: repeat(2, 1fr); }
+  .features { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 28px 10px; scroll-padding-inline: 28px; }
+  .feature { flex: 0 0 calc(40% - 12px); }
 }

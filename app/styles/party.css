@@ -85,5 +85,4 @@ html[data-theme="dark"] .tone-violet { --tone-soft: rgb(122 79 214 / .22); }
   .np-pay { grid-template-columns: repeat(3, 1fr); }
   .np-places { grid-template-columns: repeat(2, 1fr); }
   .batch-hint { margin: 18px 28px 0; }
-  .features.two { grid-template-columns: repeat(2, 1fr); }
 }

@@ -98,7 +98,7 @@ export function renderHome(ctx) {
         ctx.query ? h('button', { type: 'button', class: 'search-clear', 'aria-label': 'Clear search', onclick: () => ctx.search('') }, icon('x', 18)) : null))),
 
     // Order of importance: parties, mess top-up, batch orders, night kit.
-    ctx.query ? null : h('div', { class: 'features two', role: 'list' },
+    ctx.query ? null : h('div', { class: 'features', role: 'list' },
       featureCard({ photo: 'friendsDinner', tag: 'Parties', tagIcon: 'users', title: 'Plan a party with friends',
         body: 'One link. Friends tap when they are free and vote on the place. We find the time and split the bill.', cta: 'Start a party', route: 'plans/new' }),
       featureCard({ photo: 'saladBowl', tag: 'Mess Top-Up', tagIcon: 'utensils', ...topupCard }),
