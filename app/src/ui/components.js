@@ -11,7 +11,7 @@ export const brandMark = (size = 20) => h('span', { class: 'brand-mark' }, icon(
 
 export function topBar({ title, back, right } = {}) {
   return h('header', { class: 'topbar' },
-    back ? h('button', { class: 'icon-btn', 'aria-label': 'Back', onclick: () => history.back() }, icon('arrowLeft', 18)) : null,
+    back ? h('button', { class: 'icon-btn', 'aria-label': 'Back', onclick: typeof back === 'function' ? back : () => history.back() }, icon('arrowLeft', 18)) : null,
     h('h1', { class: 'topbar-title' }, title),
     right ?? null);
 }

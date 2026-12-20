@@ -22,7 +22,8 @@ import { generateHistory, analyse } from '../../domain/learn.js';
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 // origin: the page the join flow started from, so placing the order can step back to it
 // instead of leaving the menu pages in the back history.
-const emptyCart = () => ({ poolId: null, rid: null, items: {}, group: false, origin: null, viaList: false });
+// stage: menu -> pay (review and choose how to pay) -> done (order placed). Payment is simulated.
+const emptyCart = () => ({ poolId: null, rid: null, items: {}, group: false, origin: null, viaList: false, stage: 'menu', pay: 'upi', placed: null });
 let joinCart = emptyCart();
 const startJoin = (poolId, group) => { joinCart = { ...emptyCart(), poolId, group, origin: location.hash }; navigate(`pool/${poolId}/join`); };
 // The host builds one common order for everyone (order-in events).
@@ -260,6 +261,7 @@ function myOrder(ctx, spec, pool, me, nowMin, phase) {
     h('div', { class: 'fee-line' }, h('span', {}, spec.instant ? 'Delivery' : `Gate delivery (locked at ₹${me.lockedFee})`), h('span', {}, rupees(fee))),
     h('div', { class: 'fee-line big' }, h('span', {}, me.group ? 'The hosts pay' : 'You pay'), h('span', {}, rupees(total - covered + fee))),
     me.group ? h('p', { class: 'hint' }, 'This is the common order for everyone at the event.') : null,
+    me.payMethod ? h('div', { class: 'muted', style: { marginTop: '6px' } }, `${me.orderId ? `Order ${me.orderId} · ` : ''}${me.payMethod === 'cod' ? 'Cash on delivery at the gate' : me.payMethod === 'card' ? 'Paid by card (simulated)' : 'Paid by UPI (simulated)'}`) : null,
     h('p', { class: 'hint' }, 'Prototype: payment is simulated.'),
     spec.kind === 'auto' && !asked ? h('div', {},
       h('div', { class: 'muted' }, 'One tap: what made you order today?'),
@@ -358,7 +360,8 @@ function renderJoin(ctx, spec, rid) {
         base && !list.length ? h('p', { class: 'hint' }, 'No restaurants found near your hostel right now.') : null));
   }
   // One order is from one restaurant: switching places starts a fresh cart.
-  if (joinCart.rid !== rid) { joinCart.rid = rid; joinCart.items = {}; }
+  if (joinCart.stage === 'done' && joinCart.placed) return placedView(ctx, spec);
+  if (joinCart.rid !== rid) { joinCart.rid = rid; joinCart.items = {}; joinCart.stage = 'menu'; }
 
   // Live Swiggy restaurants come without a menu, so load it the same way the restaurant page does.
   if (rid === 'kit' && ctx.cache.nightKit === undefined) {
@@ -393,18 +396,20 @@ function renderJoin(ctx, spec, rid) {
 
   const pics = r.menu.some((it) => it.imageUrl || it.image); // no empty photo boxes on a menu without photos (the night kit)
   const adj = (id, d) => { joinCart.items[id] = Math.max(0, (joinCart.items[id] ?? 0) + d); ctx.rerender(); };
-  const confirm = () => {
+  const toPay = group || mine ? total + fee : total - covered + fee;
+  const place = () => {
+    const orderId = `BT${Math.floor(100000 + Math.random() * 899999)}`;
+    let lockedFee = fee;
     actions.mutatePool(spec, (p) => {
       p.members = p.members.filter((m) => m.id !== ctx.me.id);
-      p.members.push({ id: ctx.me.id, name: ctx.me.name, restaurantName: r.name, items, itemsTotal: total, lockedFee: spec.instant ? POOL.TRIP_COST : feeFor(poolCount(p, nowMin) + 1), joinedMin: nowMin, group: group || undefined });
+      lockedFee = spec.instant ? POOL.TRIP_COST : feeFor(poolCount(p, nowMin) + 1);
+      p.members.push({ id: ctx.me.id, name: ctx.me.name, restaurantName: r.name, items, itemsTotal: total, lockedFee, joinedMin: nowMin, group: group || undefined, payMethod: joinCart.pay, orderId });
     });
-    const target = `#/${event && group ? `e/${event.id}` : `pool/${spec.id}`}`;
-    const { origin, viaList } = joinCart;
-    joinCart = emptyCart();
-    // Step back over the menu pages so Back from the batch does not reopen an empty menu.
-    if (origin === target) history.go(-(viaList ? 2 : 1));
-    else location.replace(target);
+    joinCart.stage = 'done';
+    joinCart.placed = { orderId, restaurant: r.name, items, toPay, fee: lockedFee, method: joinCart.pay, group, event: event ? { id: event.id, title: event.title } : null };
+    ctx.rerender();
   };
+  if (joinCart.stage === 'pay') return payView(ctx, spec, { r, items, total, covered, fee, toPay, group, mine, event, place });
 
   return h('div', { class: 'screen fade-in' },
     topBar({ title: r.name, back: true }),
@@ -431,8 +436,82 @@ function renderJoin(ctx, spec, rid) {
         : `Hosts cover up to ${rupees(cover.cap)} of your items. You pay ${rupees(total - covered + fee)}.`) : null,
     event && total && group ? h('div', { class: 'cap-note', style: { margin: '12px 16px 0' } }, `Group order for everyone at the event. The hosts pay ${rupees(total + fee)}.`) : null,
     h('div', { class: 'sticky-cta' },
-      h('button', { class: 'btn primary green block', disabled: !total, onclick: confirm },
-        total ? (group ? `Place the group order · ${rupees(total)}` : spec.instant ? `Place order · items ${rupees(total)} + delivery ₹${fee}` : `Join the batch · items ${rupees(total)} + gate fee ₹${fee}`) : 'Pick at least one item')));
+      h('button', { class: 'btn primary green block', disabled: !total, onclick: () => { joinCart.stage = 'pay'; ctx.rerender(); window.scrollTo(0, 0); } },
+        total ? `Review and pay · ${plural(items.reduce((n, it) => n + it.qty, 0), 'item')} · ${rupees(toPay)}` : 'Pick at least one item')));
+}
+
+const PAY_METHODS = [
+  ['upi', 'UPI', 'Pay now with any UPI app'],
+  ['card', 'Card', 'Debit or credit card'],
+  ['cod', 'Cash on delivery', 'Pay the rider in cash or UPI at the gate'],
+];
+const payLine = (method, amount, gate) => method === 'cod'
+  ? `Pay ${rupees(amount)} to the rider at ${gate}, in cash or by scanning their QR`
+  : `Paid ${rupees(amount)} by ${method === 'upi' ? 'UPI' : 'card'} (simulated)`;
+
+// Review the order, see the bill and choose how to pay. Nothing real is charged in the prototype.
+function payView(ctx, spec, { r, items, total, covered, fee, toPay, group, mine, event, place }) {
+  const cutoff = cutoffOf(spec.dropMin);
+  const back = () => { joinCart.stage = 'menu'; ctx.rerender(); };
+  const hostsPay = group || (event && mine);
+  return h('div', { class: 'screen fade-in checkout' },
+    topBar({ title: 'Review and pay', back }),
+    h('section', { class: 'section co-where' },
+      h('span', { class: 'co-ic' }, icon('pin', 18)),
+      h('div', {},
+        h('b', {}, `Delivering to ${spec.gateName}`),
+        h('div', { class: 'muted' }, spec.instant ? `${ctx.hostel.name} · ordered now, about 35 min` : `${ctx.hostel.name} · ${formatClock(spec.dropMin)} batch · orders close ${formatClock(cutoff)}`))),
+    h('section', { class: 'section' },
+      h('div', { class: 'co-rest' }, h('b', {}, r.name), h('button', { class: 'link-btn', onclick: back }, 'Edit items')),
+      items.map((it) => h('div', { class: 'item-line' }, h('span', {}, `${it.qty} × ${it.name}`), h('b', {}, rupees(it.price * it.qty))))),
+    h('section', { class: 'section' },
+      h('h2', { class: 'section-title' }, 'Bill details'),
+      h('div', { class: 'fee-line' }, h('span', {}, 'Item total'), h('span', {}, rupees(total))),
+      covered ? h('div', { class: 'fee-line ok' }, h('span', {}, 'Covered by the hosts'), h('span', {}, `− ${rupees(covered)}`)) : null,
+      h('div', { class: 'fee-line' }, h('span', {}, spec.instant ? 'Delivery fee' : 'Gate batch delivery'),
+        h('span', {}, spec.instant ? null : h('s', { class: 'muted', style: { marginRight: '6px' } }, `₹${POOL.TRIP_COST}`), rupees(fee))),
+      h('div', { class: 'fee-line big' }, h('span', {}, hostsPay ? 'The hosts pay' : 'To pay'), h('span', {}, rupees(toPay))),
+      spec.instant ? null : h('p', { class: 'hint ok-text' }, icon('trendDown', 14), ` You save ${rupees(POOL.TRIP_COST - fee)} on delivery. If more students join before ${formatClock(cutoff)}, your fee drops further, never up.`)),
+    h('section', { class: 'section' },
+      h('h2', { class: 'section-title' }, 'How do you want to pay?'),
+      h('div', { class: 'pay-opts' }, PAY_METHODS.map(([id, label, sub]) =>
+        h('button', { type: 'button', class: `pay-opt ${joinCart.pay === id ? 'on' : ''}`, 'aria-pressed': String(joinCart.pay === id), onclick: () => { joinCart.pay = id; ctx.rerender(); } },
+          h('span', { class: 'pay-radio' }), h('span', {}, h('b', {}, label), h('small', {}, sub))))),
+      h('p', { class: 'hint' }, 'Prototype: no money moves and no payment details are asked for. A real version would use Swiggy checkout.')),
+    h('div', { class: 'sticky-cta' },
+      h('button', { class: 'btn primary green block', onclick: place },
+        joinCart.pay === 'cod' ? `Place order · pay ${rupees(toPay)} at the gate` : `Pay ${rupees(toPay)} and place order`)));
+}
+
+// The "you're in" screen after placing a batch order.
+function placedView(ctx, spec) {
+  const o = joinCart.placed;
+  const cutoff = cutoffOf(spec.dropMin);
+  const nowMin = nowMinFor(spec, ctx.now);
+  const leave = (hash) => { const { origin, viaList } = joinCart; joinCart = emptyCart();
+    // Step back over the menu pages so Back from the batch does not reopen an empty menu.
+    if (origin === hash) history.go(-(viaList ? 2 : 1)); else location.replace(hash); };
+  const batchHash = `#/${o.event && o.group ? `e/${o.event.id}` : `pool/${spec.id}`}`;
+  const steps = spec.instant
+    ? [['Order placed', true], ['Restaurant preparing', false], [`At ${spec.gateName} in about 35 min`, false]]
+    : [['Order placed', true], [`Orders close at ${formatClock(cutoff)}`, nowMin >= cutoff], ['One rider picks up the whole batch', false], [`At ${spec.gateName} around ${formatClock(spec.dropMin)}`, false]];
+  return h('div', { class: 'screen fade-in placed' },
+    h('div', { class: 'placed-hero' },
+      h('div', { class: 'placed-check' }, icon('check', 34)),
+      h('h1', {}, 'Order placed!'),
+      h('p', {}, spec.instant ? `Your food is on its way to ${spec.gateName}.` : `You're in the ${formatClock(spec.dropMin)} batch. Your food reaches ${spec.gateName} around ${formatClock(spec.dropMin)}.`),
+      h('div', { class: 'placed-id' }, `Order ${o.orderId} · ${o.restaurant}`)),
+    h('section', { class: 'section' },
+      h('ol', { class: 'placed-steps' }, steps.map(([label, done]) => h('li', { class: done ? 'done' : '' }, h('i', {}, done ? icon('check', 12) : null), label)))),
+    h('section', { class: 'section' },
+      o.items.map((it) => h('div', { class: 'item-line' }, h('span', {}, `${it.qty} × ${it.name}`), h('b', {}, rupees(it.price * it.qty)))),
+      h('div', { class: 'fee-line' }, h('span', {}, 'Delivery (locked)'), h('span', {}, rupees(o.fee))),
+      h('div', { class: 'fee-line big' }, h('span', {}, o.method === 'cod' ? 'To pay at the gate' : 'Paid'), h('span', {}, rupees(o.toPay))),
+      h('div', { class: `hint-card ${o.method === 'cod' ? '' : 'ok'}` }, icon(o.method === 'cod' ? 'info' : 'check', 16), h('div', {}, payLine(o.method, o.toPay, spec.gateName))),
+      spec.instant ? null : h('p', { class: 'hint' }, `Your delivery fee is locked at ₹${o.fee}. If more students join, it drops for everyone. You can cancel free until ${formatClock(cutoff)}.`)),
+    h('div', { class: 'pad', style: { marginTop: '14px' } },
+      h('button', { class: 'btn primary block', onclick: () => leave(batchHash) }, o.event && o.group ? 'Back to the party' : 'See the batch'),
+      h('button', { class: 'btn block', onclick: () => leave('#/home') }, 'Back to home')));
 }
 
 // ---------- Batch insights (learned order pattern) ----------
