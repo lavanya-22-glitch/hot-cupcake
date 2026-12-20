@@ -1,7 +1,7 @@
 // Nudges for pools: a weak-mess alert learned from orders, and the exam-week night kit.
 // Pure: given the day, hostel, learned analysis and exams, returns nudges to fire.
 import { toMinutes, formatClock } from './time.js';
-import { habitualDrops, autoPoolId, cutoffOf, mealOfDrop, feeFor, demoOthers, newPool, poolCount, poolPhase } from './pool.js';
+import { POOL, habitualDrops, autoPoolId, cutoffOf, mealOfDrop, feeFor, demoOthers, newPool, poolCount, poolPhase } from './pool.js';
 import { poolSpec, getPool, nowMinFor } from './poolSpec.js';
 import { parseIso } from './slots.js';
 
@@ -86,11 +86,13 @@ export function planWatchNudges({ state, now }) {
     if (poolPhase(pool, nowMin) !== 'open') continue;
     const count = poolCount(pool, nowMin);
     if (count < w.threshold) continue;
+    // Your fee if you are already in, or the fee you would lock by joining now (alerts are host-only).
+    const fee = feeFor(count + (pool.members.some((m) => m.id === 'u_host') ? 0 : 1));
     out.push({
       id: `watch:${poolId}:${w.threshold}`,
       type: 'pool', fireAt: 0, expiresAt: 10 ** 7,
       title: `${count} students are in the ${formatClock(spec.dropMin)} batch`,
-      body: `You asked to hear when it reached ${w.threshold}. Delivery is ₹${feeFor(count + 1)} each right now, against ₹35. Orders close at ${formatClock(cutoffOf(spec.dropMin))}.`,
+      body: `You asked to hear when it reached ${w.threshold}. Delivery is ₹${fee} each right now, against ₹${POOL.TRIP_COST}. Orders close at ${formatClock(cutoffOf(spec.dropMin))}.`,
       action: { route: `pool/${poolId}`, label: 'See the batch' },
     });
   }

@@ -11,18 +11,23 @@ import { RESTAURANTS } from '../../data/mockCatalog.js';
 import { NIGHT_KIT } from '../../domain/poolNudges.js';
 import {
   POOL, GATE, feeFor, feeLadder, cutoffOf, poolCount, poolPhase, memberFee, economics,
-  habitualDrops, autoPoolId, isUnderfilled, demoOthers, tripsFor, joinFee, nextTier, mealOfDrop,
+  habitualDrops, autoPoolId, isUnderfilled, demoOthers, tripsFor, joinFee, nextTier, mealOfDrop, newPool,
 } from '../../domain/pool.js';
-import { coveredAmount, coverOf, hostIds } from '../../domain/event.js';
+import { coveredAmount, coverOf, coverText, hostIds, voteTally } from '../../domain/event.js';
 import { poolSpec, getPool, nowMinFor } from '../../domain/poolSpec.js';
-import { formatClock, minutesOfDay, dayKey, DAYS, DAY_LABELS, MEAL_LABELS } from '../../domain/time.js';
-import { isoDate } from '../../domain/slots.js';
+import { formatClock, minutesOfDay, toMinutes, dayKey, DAYS, DAY_LABELS, MEAL_LABELS } from '../../domain/time.js';
+import { isoDate, addDays } from '../../domain/slots.js';
 import { generateHistory, analyse } from '../../domain/learn.js';
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-let joinCart = { poolId: null, items: {}, group: false };
+// origin: the page the join flow started from, so placing the order can step back to it
+// instead of leaving the menu pages in the back history.
+const emptyCart = () => ({ poolId: null, rid: null, items: {}, group: false, origin: null, viaList: false });
+let joinCart = emptyCart();
+const startJoin = (poolId, group) => { joinCart = { ...emptyCart(), poolId, group, origin: location.hash }; navigate(`pool/${poolId}/join`); };
 // The host builds one common order for everyone (order-in events).
-export function startGroupOrder(poolId) { joinCart = { poolId, items: {}, group: true }; navigate(`pool/${poolId}/join`); }
+export function startGroupOrder(poolId) { startJoin(poolId, true); }
+let choosingTime = false; // the "start a batch for another time" chooser is open
 const thumb = (url, cls) => {
   const box = h('div', { class: cls });
   if (url) { const img = h('img', { src: url, alt: '', loading: 'lazy' }); img.addEventListener('error', () => img.remove()); box.append(img); }
@@ -34,17 +39,27 @@ const clockParts = (min) => { const [t, ap] = formatClock(min).split(' '); retur
 // ---------- Batch orders tab ----------
 export function renderPools(ctx) {
   const today = isoDate(ctx.now);
-  const nowMin = minutesOfDay(ctx.now);
-  const drops = habitualDrops(ctx.hostel);
+  const tomorrow = addDays(today, 1);
+  const drops = habitualDrops(ctx.hostel).map((d) => ({ ...d, date: today }));
+  // Batches students started for other times stay listed once someone is in or watching.
+  const habitual = new Set(drops.map((d) => autoPoolId(today, d.dropMin)));
+  for (const p of Object.values(ctx.state.pools)) {
+    const spec = poolSpec(ctx.state, p.id);
+    if (!spec || spec.kind !== 'auto' || habitual.has(p.id) || spec.date < today) continue;
+    if (!p.members.some((m) => m.id === ctx.me.id) && !ctx.state.watches?.[p.id]) continue;
+    drops.push({ label: spec.date === today ? 'Extra' : spec.date === tomorrow ? 'Tomorrow\'s' : spec.date, dropMin: spec.dropMin, kind: 'extra', date: spec.date });
+  }
+  drops.sort((a, b) => a.date.localeCompare(b.date) || a.dropMin - b.dropMin);
   const analysis = meterFor(ctx);
   const day = dayKey(ctx.now);
   const cards = drops.map((d) => {
-    const spec = poolSpec(ctx.state, autoPoolId(today, d.dropMin));
+    const spec = poolSpec(ctx.state, autoPoolId(d.date, d.dropMin));
     const pool = getPool(ctx.state, spec);
+    const nowMin = nowMinFor(spec, ctx.now);
     const phase = poolPhase(pool, nowMin);
     const count = poolCount(pool, nowMin);
     const mine = pool.members.some((m) => m.id === ctx.me.id);
-    const busy = (d.kind === 'lunch' || d.kind === 'dinner') && analysis.rows.some((r) => r.day === day && r.meal === d.kind && r.weak);
+    const busy = d.date === today && (d.kind === 'lunch' || d.kind === 'dinner') && analysis.rows.some((r) => r.day === day && r.meal === d.kind && r.weak);
     return { d, spec, pool, phase, count, mine, busy };
   });
   const open = cards.filter((c) => c.phase === 'open');
@@ -52,7 +67,9 @@ export function renderPools(ctx) {
 
   const card = ({ d, spec, phase, count, mine, busy }) => {
     const [t, ap] = clockParts(d.dropMin);
-    const nt = nextTier(count);
+    // Same numbers as the batch page: the fee you would pay if you joined now.
+    const base = count + (mine ? 0 : 1);
+    const nt = nextTier(base);
     return h('a', { class: `batch-card ${phase === 'open' ? '' : 'off'}`, href: `#/pool/${spec.id}` },
       h('div', { class: 'batch-top' },
         h('div', { class: 'pool-time' }, t, h('small', {}, ap)),
@@ -60,10 +77,10 @@ export function renderPools(ctx) {
           h('div', { class: 'm' }, `${GATE.name} · order by ${formatClock(cutoffOf(d.dropMin))}`)),
         h('span', { class: `chip ${phase === 'open' ? 'ok' : ''}` }, mine ? 'You are in' : phaseLabel(phase))),
       h('div', { class: 'batch-who' },
-        avatarStack(count + (mine ? 0 : 0), { max: 6, you: mine, size: 30 }),
+        avatarStack(count, { max: 6, you: mine, size: 30 }),
         h('div', { class: 'batch-count' }, h('b', {}, count), count === 1 ? ' student in' : ' students in')),
       phase === 'open' ? h('div', { class: 'batch-fee' },
-        h('div', {}, h('span', { class: 'fee' }, `₹${feeFor(count + (mine ? 0 : 1))}`), h('s', {}, `₹${POOL.TRIP_COST}`), ' delivery'),
+        h('div', {}, h('span', { class: 'fee' }, `₹${feeFor(base)}`), h('s', {}, `₹${POOL.TRIP_COST}`), mine ? ' delivery now' : ' delivery if you join'),
         nt ? h('div', { class: 'tier' }, icon('trendDown', 14), `${plural(nt.more, 'more student')} brings it to ₹${nt.fee}`) : h('div', { class: 'tier' }, 'Lowest fee reached')) : null,
       phase === 'open' ? h('div', { class: 'drop-bar' }, h('i', { style: { width: `${Math.min(100, (count / (POOL.MIN_SIZE * 2)) * 100)}%` } })) : null,
       ctx.state.watches?.[spec.id] ? h('div', { class: 'watch-tag' }, icon('bell', 13), `Alert at ${ctx.state.watches[spec.id].threshold} students`) : null,
@@ -80,32 +97,58 @@ export function renderPools(ctx) {
       h('h2', { class: 'section-title', style: { margin: '22px 0 0' } }, 'Open now'),
       h('div', { class: 'batch-grid' }, open.map(card)),
       open.length === 0 ? h('p', { class: 'hint' }, 'No batch is open right now. Start one for a later time.') : null,
-      rest.length ? h('h2', { class: 'section-title', style: { margin: '22px 0 0' } }, 'Earlier today') : null,
+      rest.length ? h('h2', { class: 'section-title', style: { margin: '22px 0 0' } }, 'Closed for orders') : null,
       rest.length ? h('div', { class: 'batch-grid' }, rest.map(card)) : null,
       cards.length === 0 ? h('p', { class: 'hint' }, 'No batches left today before your hostel closes.') : null,
-      h('div', { style: { marginTop: '14px' } }, h('button', { class: 'btn block', onclick: () => startOwn(ctx) }, icon('plus', 16), 'Start a batch for another time')),
+      startOwn(ctx, today, tomorrow),
       h('a', { class: 'pool-card', href: '#/meter', style: { marginTop: '18px' } },
         h('span', { class: 'menu-ic' }, icon('chart', 20)),
         h('div', {}, h('div', { class: 't' }, 'Batch insights'), h('div', { class: 'm' }, 'Which days your hostel orders more, learned from past orders.')),
         icon('chevronRight', 18)),
       h('a', { class: 'pool-card', href: '#/topup' },
         h('span', { class: 'menu-ic' }, icon('utensils', 20)),
-        h('div', {}, h('div', { class: 't' }, 'Mess Top-Up'), h('div', { class: 'm' }, 'Mess meals a bit light? Add protein to your plate with a small order.')),
+        h('div', {}, h('div', { class: 't' }, 'Mess Top-Up'), h('div', { class: 'm' }, 'Mess plate missing fruit, veg, curd or protein? Add a small top-up to a batch.')),
         icon('chevronRight', 18)),
-      ctx.state.profile.exams?.some((x) => x.date)
-        ? h('a', { class: 'pool-card', href: `#/pool/${autoPoolId(today, drops.filter((d) => d.dropMin >= 18 * 60).pop()?.dropMin ?? 1290)}/join/kit` },
+      h('a', { class: 'pool-card', href: `#/pool/${kitPoolId(ctx, today, tomorrow)}/join/kit` },
           h('span', { class: 'menu-ic' }, icon('moon', 20)),
-          h('div', {}, h('div', { class: 't' }, 'Exam-week night kit'), h('div', { class: 'm' }, 'Snacks and chai before curfew, on the evening batch.')),
-          icon('chevronRight', 18)) : null,
+          h('div', {}, h('div', { class: 't' }, 'Exam-week night kit'), h('div', { class: 'm' }, 'Maggi, chai, coffee and snacks from Instamart, on the last batch before the gates close.')),
+          icon('chevronRight', 18)),
       h('p', { class: 'hint', style: { marginTop: '14px' } }, 'Prototype: other students shown here are demo data.')));
 }
 
-function startOwn(ctx) {
+// Last drop before the gates close: today's if it still takes orders, else tomorrow's.
+function kitPoolId(ctx, today, tomorrow) {
   const nowMin = minutesOfDay(ctx.now);
-  const limit = ctx.hostel.curfew ? Number(ctx.hostel.curfew.slice(0, 2)) * 60 + Number(ctx.hostel.curfew.slice(3)) - 10 : 24 * 60;
-  const next = Math.ceil((nowMin + POOL.CUTOFF_BEFORE_DROP + 30) / 30) * 30;
-  const dropMin = Math.min(next, limit - (limit % 30));
-  navigate(`pool/${autoPoolId(isoDate(ctx.now), dropMin)}`);
+  const evening = habitualDrops(ctx.hostel).filter((d) => d.dropMin >= 18 * 60);
+  const last = evening[evening.length - 1];
+  if (!last) return autoPoolId(tomorrow, habitualDrops(ctx.hostel).pop()?.dropMin ?? 19 * 60);
+  return autoPoolId(cutoffOf(last.dropMin) > nowMin ? today : tomorrow, last.dropMin);
+}
+
+// Half-hour drop times that still take orders and land before the hostel gate closes.
+// Only offers times whose cutoff is at least 10 minutes away, so a new batch is never born closed.
+function startOwn(ctx, today, tomorrow) {
+  const nowMin = minutesOfDay(ctx.now);
+  const limit = ctx.hostel.curfew ? toMinutes(ctx.hostel.curfew) - 10 : 24 * 60 - 30;
+  const taken = new Set(habitualDrops(ctx.hostel).map((d) => d.dropMin));
+  const slots = (from) => {
+    const out = [];
+    for (let m = Math.ceil(from / 30) * 30; m <= limit && out.length < 8; m += 30) if (!taken.has(m)) out.push(m);
+    return out;
+  };
+  const todaySlots = slots(nowMin + POOL.CUTOFF_BEFORE_DROP + 10);
+  const date = todaySlots.length ? today : tomorrow;
+  const times = todaySlots.length ? todaySlots : slots(11 * 60);
+  if (!choosingTime) {
+    return h('div', { style: { marginTop: '14px' } }, h('button', { class: 'btn block', onclick: () => { choosingTime = true; ctx.rerender(); } }, icon('plus', 16), 'Start a batch for another time'));
+  }
+  return h('div', { class: 'section', style: { margin: '14px 0 0' } },
+    h('div', { class: 'row-between' }, h('b', {}, date === today ? 'Pick a time today' : 'Nothing left today. Pick a time tomorrow'),
+      h('button', { class: 'btn small ghost', onclick: () => { choosingTime = false; ctx.rerender(); } }, 'Close')),
+    times.length
+      ? h('div', { class: 'opt-row', style: { marginTop: '10px' } }, times.map((m) => optChip(formatClock(m), false, () => { choosingTime = false; navigate(`pool/${autoPoolId(date, m)}`); })))
+      : h('p', { class: 'hint' }, 'No time is left before your hostel gate closes.'),
+    h('p', { class: 'hint' }, `Orders close ${POOL.CUTOFF_BEFORE_DROP} minutes before the rider reaches ${GATE.name}.`));
 }
 
 // ---------- One batch ----------
@@ -120,12 +163,14 @@ export function renderPool(ctx) {
   const phase = poolPhase(pool, nowMin);
   const count = poolCount(pool, nowMin);
   const me = pool.members.find((m) => m.id === ctx.me.id);
-  const fee = feeFor(count + (me ? 0 : 1));
+  const base = count + (me ? 0 : 1); // the batch size once you are in
+  const fee = feeFor(base);
   const cutoff = cutoffOf(spec.dropMin);
   const under = isUnderfilled(pool, nowMin);
   const eco = economics(pool, nowMin);
 
-  const nt = nextTier(count);
+  const nt = nextTier(base);
+  const ladder = feeLadder();
   const event = spec.kind === 'event' ? ctx.state.events[spec.eventId] : null;
   const instant = Boolean(spec.instant);
 
@@ -145,8 +190,8 @@ export function renderPool(ctx) {
     h('div', { class: 'pool-grid' },
       h('div', { class: 'main-col' },
         instant ? null : section('How the fee drops',
-          h('div', { class: 'ladder' }, feeLadder().map(({ n, fee: f }) =>
-            h('div', { class: count >= n && count < n + 2 ? 'here' : '' }, h('b', {}, `₹${f}`), `${n} orders`))),
+          h('div', { class: 'ladder' }, ladder.map(({ n, fee: f }, i) =>
+            h('div', { class: base >= n && (i === ladder.length - 1 || base < ladder[i + 1].n) ? 'here' : '' }, h('b', {}, `₹${f}`), i === ladder.length - 1 ? `${n}+ orders` : `${n} orders`))),
           h('p', { class: 'hint' }, `One trip costs about ₹${POOL.TRIP_COST}, shared by everyone, never below ₹5. If more join after you, your fee drops. If it ever rose, Swiggy would absorb it.`)),
 
         me ? myOrder(ctx, spec, pool, me, nowMin, phase)
@@ -154,13 +199,13 @@ export function renderPool(ctx) {
             ? section(instant ? 'Order now' : 'Join this batch',
               h('p', { class: 'muted', style: { marginBottom: '12px' } }, event && event.orderBy === 'common' ? 'The hosts are ordering for everyone, so there is nothing for you to do. You can still add your own order.' : 'Pick a restaurant and your items. You pay for your own order; only the ride is shared.'),
               event ? h('p', { class: 'hint' }, coverText(event)) : null,
-              h('button', { class: 'btn primary block', onclick: () => { joinCart = { poolId: spec.id, items: {}, group: false }; navigate(`pool/${spec.id}/join`); } }, instant ? 'Order food' : 'Order for this batch'),
+              h('button', { class: 'btn primary block', onclick: () => startJoin(spec.id, false) }, instant ? 'Order food' : `Order for this batch · ₹${fee} delivery`),
               instant || spec.kind === 'event' ? null : hungryBlock(ctx, spec, pool))
             : section('This batch is closed', h('p', {}, 'Orders for this batch are closed.'),
               h('button', { class: 'btn block', onclick: () => navigate('pools') }, 'See other batches')),
 
         phase === 'open' && !instant ? alertBlock(ctx, spec, count) : null,
-        under ? underfill(spec, pool, nowMin) : null,
+        under ? underfill(ctx, spec, pool, nowMin) : null,
         pool.resolved ? note('ok', { guarantee: 'Fee guarantee applied: everyone pays as if the batch had the minimum size.', cancel: 'Batch cancelled. Nothing was charged.', roll: 'Moved to the next batch.' }[pool.resolved]) : null),
 
       h('aside', { class: 'side' }, opsPanel(eco), instant ? null : demoPanel(ctx, spec, pool, nowMin))));
@@ -218,12 +263,27 @@ function myOrder(ctx, spec, pool, me, nowMin, phase) {
     phase === 'open' ? h('button', { class: 'btn block danger', onclick: () => actions.mutatePool(spec, (p) => { p.members = p.members.filter((m) => m.id !== ctx.me.id); }) }, spec.instant ? 'Cancel my order' : 'Cancel my order (free before the cutoff)') : null);
 }
 
-function underfill(spec, pool, nowMin) {
+function underfill(ctx, spec, pool, nowMin) {
   const set = (v) => actions.mutatePool(spec, (p) => { p.resolved = v; if (v === 'cancel') p.members = []; });
+  // Rolling really moves your order: to the next habitual batch today that still takes orders.
+  const next = spec.kind === 'auto' ? habitualDrops(ctx.hostel).find((d) => d.dropMin > spec.dropMin && cutoffOf(d.dropMin) > nowMin) : null;
+  const nextSpec = next && pool.members.some((m) => m.id === ctx.me.id) ? poolSpec(ctx.state, autoPoolId(spec.date, next.dropMin)) : null;
+  const roll = () => {
+    actions.mutatePool(spec, (p, s) => {
+      p.resolved = 'roll';
+      const mine = p.members.find((m) => m.id === ctx.me.id);
+      p.members = p.members.filter((m) => m.id !== ctx.me.id);
+      if (!mine) return;
+      const np = (s.pools[nextSpec.id] ??= newPool(nextSpec));
+      np.members = np.members.filter((m) => m.id !== ctx.me.id);
+      np.members.push({ ...mine, lockedFee: Math.min(mine.lockedFee, feeFor(poolCount(np, nowMin) + 1)), joinedMin: nowMin }); // the fee promise travels with the order
+    });
+    navigate(`pool/${nextSpec.id}`);
+  };
   return section('Not enough students in this batch',
     h('p', { class: 'muted', style: { marginBottom: '12px' } }, `Only ${poolCount(pool, nowMin)} joined; the minimum is ${pool.minSize}. Choose what happens (Swiggy decides this in production):`),
-    h('button', { class: 'btn block', onclick: () => set('guarantee') }, `Guarantee: go ahead at the ₹${feeFor(pool.minSize)} fee`),
-    h('button', { class: 'btn block', onclick: () => set('roll') }, 'Roll my order to the next batch'),
+    h('button', { class: 'btn block', onclick: () => set('guarantee') }, `Guarantee: go ahead, nobody pays more than ₹${feeFor(pool.minSize)}`),
+    nextSpec ? h('button', { class: 'btn block', onclick: roll }, `Roll my order to the ${formatClock(nextSpec.dropMin)} batch`) : null,
     h('button', { class: 'btn block', onclick: () => set('cancel') }, 'Cancel free'));
 }
 
@@ -246,7 +306,11 @@ function demoPanel(ctx, spec, pool, nowMin) {
     h('h3', {}, 'Prototype controls'),
     spec.kind === 'auto' ? h('div', { class: 'row-gap' },
       h('button', { class: 'btn small', onclick: () => actions.mutatePool(spec, (p) => { p.bonus += 3; }) }, '3 more students join'),
-      h('button', { class: 'btn small', onclick: () => actions.mutatePool(spec, (p) => { p.bonus = Math.max(-demoOthers(p, nowMin) + 1, p.bonus - 4); }) }, 'Students drop out')) : null,
+      h('button', { class: 'btn small', onclick: () => actions.mutatePool(spec, (p) => {
+        // Keep at least one demo student; the floor must ignore the bonus already applied.
+        const raw = demoOthers(p, nowMin) - p.bonus;
+        p.bonus = Math.max(1 - raw, p.bonus - 4);
+      }) }, 'Students drop out')) : null,
     sameDay ? h('div', { class: 'row-gap' },
       h('button', { class: 'btn small', onclick: () => jumpTo(cutoffOf(spec.dropMin) - 30) }, '30 min to cutoff'),
       h('button', { class: 'btn small', onclick: () => jumpTo(cutoffOf(spec.dropMin) + 1) }, 'Past cutoff'),
@@ -257,24 +321,57 @@ function demoPanel(ctx, spec, pool, nowMin) {
 function renderJoin(ctx, spec, rid) {
   const pool = getPool(ctx.state, spec);
   const nowMin = nowMinFor(spec, ctx.now);
-  if (joinCart.poolId !== spec.id) joinCart = { poolId: spec.id, items: {}, group: false };
+  if (joinCart.poolId !== spec.id) joinCart = { ...emptyCart(), poolId: spec.id };
+  // A batch link can outlive its cutoff (an old alert, the back button): never take an order then.
+  if (poolPhase(pool, nowMin) !== 'open') {
+    return h('div', { class: 'screen fade-in' }, topBar({ title: 'Batch closed', back: true }),
+      h('div', { class: 'empty' }, h('div', { class: 'empty-title' }, `The ${formatClock(spec.dropMin)} batch is closed for orders`),
+        h('p', {}, 'Pick a batch that is still open.'),
+        h('button', { class: 'btn primary', onclick: () => navigate('pools') }, 'See open batches')));
+  }
+  const already = pool.members.find((m) => m.id === ctx.me.id);
 
   if (!rid) {
-    const list = ctx.cache.restaurants ?? RESTAURANTS;
+    // At a party, the places friends voted for come first.
+    const ev = spec.kind === 'event' ? ctx.state.events[spec.eventId] : null;
+    const votes = Object.fromEntries((ev ? voteTally(ev) : []).map((o) => [o.id, o.voters.length]));
+    const base = ctx.cache.restaurants;
+    const list = [...(base ?? [])].sort((a, b) => (votes[b.id] ?? -1) - (votes[a.id] ?? -1));
+    // The Instamart night kit only makes sense on an evening batch you order for yourself.
+    const kit = spec.kind === 'auto' && spec.dropMin >= 18 * 60 ? [NIGHT_KIT] : [];
     return h('div', { class: 'screen fade-in' },
       topBar({ title: joinCart.group ? 'Group order: choose a restaurant' : 'Choose a restaurant', back: true }),
       h('p', { class: 'sub pad' }, spec.instant ? 'Ordering now, delivered to the gate.' : `For the ${formatClock(spec.dropMin)} batch.`),
+      already ? h('div', { class: 'hint-card', style: { margin: '0 16px 10px' } }, icon('info', 16), h('div', {}, `You already have an order from ${already.restaurantName} in this batch. A new one replaces it.`)) : null,
       h('div', { class: 'pad' },
-        [NIGHT_KIT, ...list].map((r) => h('button', { class: 'rest-row', onclick: () => navigate(`pool/${spec.id}/join/${r.id}`) },
+        [...kit, ...list].map((r) => h('button', { class: 'rest-row', onclick: () => { joinCart.viaList = true; navigate(`pool/${spec.id}/join/${r.id}`); } },
           thumb(r.imageUrl ?? photo(r.image ?? 'notes', 200), 'rest-thumb'),
-          h('span', {}, h('b', {}, r.name), h('div', { class: 'muted' }, `${r.cuisine} · ${r.eta} min`))))));
+          h('span', {}, h('b', {}, r.name), h('div', { class: 'muted' }, [r.cuisine, r.eta ? `${r.eta} min` : null].filter(Boolean).join(' · '))),
+          r.id in votes ? h('span', { class: 'chip brand', style: { marginLeft: 'auto' } }, `${plural(votes[r.id], 'vote')}`) : null)),
+        base === undefined ? [1, 2, 3].map(() => h('div', { class: 'rest-row' }, h('div', { class: 'sk-line shimmer w70' }))) : null,
+        base && !list.length ? h('p', { class: 'hint' }, 'No restaurants found near your hostel right now.') : null));
   }
+  // One order is from one restaurant: switching places starts a fresh cart.
+  if (joinCart.rid !== rid) { joinCart.rid = rid; joinCart.items = {}; }
 
-  const r = rid === 'kit' ? NIGHT_KIT : (ctx.cache.restaurants ?? RESTAURANTS).find((x) => x.id === rid);
-  if (!r) return h('div', { class: 'screen' }, topBar({ title: 'Restaurant', back: true }));
+  // Live Swiggy restaurants come without a menu, so load it the same way the restaurant page does.
+  let r = rid === 'kit' ? NIGHT_KIT : ctx.cache.restaurant[rid];
+  const known = rid === 'kit' ? null : (ctx.cache.restaurants ?? RESTAURANTS).find((x) => x.id === rid);
+  if (r && known && (!r.name || r.name === 'Restaurant')) r = { ...r, name: known.name };
+  if (r === undefined) {
+    if (known?.menu?.length) r = known;
+    else {
+      ctx.loadRestaurant(rid);
+      return h('div', { class: 'screen fade-in' }, topBar({ title: known?.name ?? 'Loading the menu', back: true }),
+        h('div', { class: 'pad' }, [1, 2, 3, 4].map(() => h('div', { class: 'item-line' }, h('div', { class: 'sk-line shimmer w70' })))),
+        h('p', { class: 'hint pad' }, 'Loading the menu from Swiggy...'));
+    }
+  }
+  if (!r || !r.menu?.length) return h('div', { class: 'screen' }, topBar({ title: 'Restaurant', back: true }),
+    h('div', { class: 'empty' }, h('div', { class: 'empty-title' }, 'Menu not available'), h('p', {}, 'Swiggy did not return a menu for this place. Pick another restaurant.')));
   const items = r.menu.filter((it) => (joinCart.items[it.id] ?? 0) > 0).map((it) => ({ id: it.id, name: it.name, price: it.price, qty: joinCart.items[it.id] }));
   const total = items.reduce((s, it) => s + it.price * it.qty, 0);
-  const fee = joinFee(pool, poolCount(pool, nowMin));
+  const fee = joinFee(pool, poolCount(pool, nowMin) - (already ? 1 : 0)); // others in the batch, plus you
   const event = spec.kind === 'event' ? ctx.state.events[spec.eventId] : null;
   const group = joinCart.group;
   const mine = Boolean(event) && (group || hostIds(event).includes(ctx.me.id));
@@ -282,14 +379,19 @@ function renderJoin(ctx, spec, rid) {
   const cover = event ? coverOf(event) : null;
   const needCurfew = !ctx.hostel.curfew && spec.dropMin >= 21 * 60 && !ctx.state.profile.curfewAsked && !event;
 
+  const pics = r.menu.some((it) => it.imageUrl || it.image); // no empty photo boxes on a menu without photos (the night kit)
   const adj = (id, d) => { joinCart.items[id] = Math.max(0, (joinCart.items[id] ?? 0) + d); ctx.rerender(); };
   const confirm = () => {
     actions.mutatePool(spec, (p) => {
       p.members = p.members.filter((m) => m.id !== ctx.me.id);
       p.members.push({ id: ctx.me.id, name: ctx.me.name, restaurantName: r.name, items, itemsTotal: total, lockedFee: spec.instant ? POOL.TRIP_COST : feeFor(poolCount(p, nowMin) + 1), joinedMin: nowMin, group: group || undefined });
     });
-    joinCart = { poolId: null, items: {}, group: false };
-    navigate(event && group ? `e/${event.id}` : `pool/${spec.id}`);
+    const target = `#/${event && group ? `e/${event.id}` : `pool/${spec.id}`}`;
+    const { origin, viaList } = joinCart;
+    joinCart = emptyCart();
+    // Step back over the menu pages so Back from the batch does not reopen an empty menu.
+    if (origin === target) history.go(-(viaList ? 2 : 1));
+    else location.replace(target);
   };
 
   return h('div', { class: 'screen fade-in' },
@@ -300,7 +402,7 @@ function renderJoin(ctx, spec, rid) {
           optChip('No curfew', false, () => actions.updateProfile({ curfewAsked: true }))))) : null,
     h('div', { class: 'pad' },
       r.menu.map((it) => h('div', { class: 'item-line' },
-        h('div', { class: 'item-line-main' }, thumb(it.imageUrl ?? (it.image ? photo(it.image, 200) : ''), 'item-thumb'),
+        h('div', { class: 'item-line-main' }, pics ? thumb(it.imageUrl ?? (it.image ? photo(it.image, 200) : ''), 'item-thumb') : null,
           h('span', {}, vegMark(it.veg), h('div', {}, it.name), h('div', { class: 'muted' }, rupees(it.price)))),
         h('div', { class: 'stepper' },
           h('button', { 'aria-label': `Remove ${it.name}`, onclick: () => adj(it.id, -1) }, icon('minus', 16)),

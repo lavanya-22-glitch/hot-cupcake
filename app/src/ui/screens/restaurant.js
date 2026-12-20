@@ -25,6 +25,8 @@ export function renderRestaurant(ctx) {
   const qtyOf = (itemId) => ctx.state.cart.restaurantId === r.id
     ? ctx.state.cart.items.find((l) => l.id === itemId)?.qty ?? 0 : 0;
   const late = !canBeatCurfew(ctx.hostel.curfew, r.eta, minutesOfDay(ctx.now));
+  const topups = r.menu.filter((i) => i.topup);
+  const rest = r.menu.filter((i) => !i.topup);
   const row = (i) => menuItemRow(i, {
     qty: qtyOf(i.id), onAdd: () => actions.addToCart(r, i), onRemove: () => actions.changeQty(i.id, -1),
   });
@@ -53,7 +55,7 @@ export function renderRestaurant(ctx) {
       h('p', { class: 'hint' }, 'Small portions that ride the hostel drop to your mess meal.'),
       topups.map(row)) : null,
     h('section', { class: 'menu-section' },
-      h('h2', { class: 'menu-heading' }, `Recommended (${r.menu.length})`),
-      r.menu.map(row)),
+      h('h2', { class: 'menu-heading' }, `${topups.length ? 'More on the menu' : 'Recommended'} (${rest.length})`),
+      rest.length ? rest.map(row) : h('p', { class: 'hint' }, 'No other dishes found.')),
     ctx.cartBar());
 }

@@ -146,10 +146,13 @@ html[data-theme="dark"] .memory-card { background: #2a1a10; color: var(--ink); b
 .pool-card .m { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
 .pool-time { width: 64px; text-align: center; padding: 8px 0; border-radius: 12px; background: var(--brand-soft); color: var(--brand-strong); font-weight: 700; line-height: 1.1; font-size: 17px; letter-spacing: -.02em; }
 .pool-time small { display: block; font-size: 10px; font-weight: 600; opacity: .8; }
-.ladder { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; margin-top: 6px; }
+.ladder { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; text-align: center; margin-top: 6px; }
 .ladder div { padding: 10px 2px; border-radius: 12px; background: var(--surface-2); font-size: 12px; color: var(--ink-2); border: 1px solid transparent; }
 .ladder b { display: block; font-size: 17px; color: var(--ink); letter-spacing: -.02em; }
 .ladder .here { background: var(--ok-soft); border-color: var(--ok); } .ladder .here b { color: var(--ok-ink); }
+/* Six fee steps fit one row on desktop; on a phone they wrap to two rows of three. */
+@media (max-width: 559px) { .ladder { grid-template-columns: repeat(3, 1fr); } }
+[data-view="phone"] .ladder { grid-template-columns: repeat(3, 1fr); }
 .fee-line { display: flex; justify-content: space-between; padding: 6px 0; color: var(--ink-2); }
 .fee-line.big { font-size: 18px; font-weight: 700; color: var(--ink); border-top: 1px dashed var(--line); margin-top: 6px; padding-top: 12px; }
 .ops { margin: 14px 0 0; padding: 14px 16px; border-radius: var(--radius); background: #161a2b; color: #e2e4ee; font-size: 13px; }
@@ -239,7 +242,7 @@ html[data-theme="dark"] .memory-card { background: #2a1a10; color: var(--ink); b
 .av { display: inline-grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 800; border: 2px solid var(--surface); margin-left: -8px; flex: none; }
 .av-stack .av:first-child { margin-left: 0; }
 .av.more { background: var(--sunken); color: var(--ink-2); }
-.pool-hero .av { border-color: var(--brand); }
+.pool-hero .av { border-color: rgb(255 255 255 / .85); } /* the first avatar colour is the brand orange */
 .pool-hero .av.more { background: rgb(255 255 255 / .9); color: var(--brand); }
 .pool-hero .av-stack { margin: 6px 0 4px; }
 .tier-pill { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 7px 12px; border-radius: 99px; background: #fff; color: var(--brand); font-weight: 800; font-size: 13px; }

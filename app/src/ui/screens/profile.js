@@ -17,7 +17,8 @@ function nextWeekday(dow, hh, mm) {
   return d;
 }
 
-const row = (ic, title, sub, href) => h('a', { class: 'menu-row', href },
+// Each row and section has its own colour, so the page is not one grey list.
+const row = (ic, title, sub, href, tone = 'orange') => h('a', { class: `menu-row tone-${tone}`, href },
   h('span', { class: 'menu-ic' }, icon(ic, 20)),
   h('span', { class: 'menu-text' }, h('b', {}, title), h('small', {}, sub)),
   icon('chevronRight', 18));
@@ -28,7 +29,10 @@ export function renderProfile(ctx) {
   const toggle = (label, checked, onchange, hint) => h('label', { class: 'field toggle' }, h('span', {}, label),
     h('input', { type: 'checkbox', checked, onchange: (e) => onchange(e.target.checked) }), hint ? h('small', {}, hint) : null);
   const jump = (hhmm) => { const [hh, mm] = hhmm.split(':').map(Number); setTimeOfDay(hh, mm); };
-  const card = (title, ...kids) => h('section', { class: 'section' }, h('h2', { class: 'section-title' }, title), ...kids);
+  const card = (title, ic, tone, ...kids) => h('section', { class: `section set-card tone-${tone}` },
+    h('h2', { class: 'section-title set-title' }, h('span', { class: 'set-ic' }, icon(ic, 16)), title), ...kids);
+  const fold = (title, ic, tone, ...kids) => h('details', { class: `section fold set-card tone-${tone}` },
+    h('summary', {}, h('span', { class: 'set-title' }, h('span', { class: 'set-ic' }, icon(ic, 16)), title), icon('chevronDown', 18)), ...kids);
 
   return h('div', { class: 'screen profile fade-in' },
     topBar({ title: 'Profile' }),
@@ -41,12 +45,13 @@ export function renderProfile(ctx) {
     h('div', { class: 'profile-grid' },
       h('div', {},
         h('div', { class: 'section menu-list' },
-          row('pin', 'My hostel and gate', `${p.hostel.locationLabel ?? 'Pinned on map'} · lunch ${formatClock(p.hostel.mealTimes.lunch)}, dinner ${formatClock(p.hostel.mealTimes.dinner)}`, '#/hostel'),
-          row('receipt', 'Orders', 'Past and current orders', '#/orders'),
-          row('chart', 'Batch insights', 'How your hostel orders through the week', '#/meter'),
-          row('utensils', 'Mess Top-Up', 'Fruit, veg, curd, nuts or protein when the mess plate is missing them', '#/topup')),
+          row('users', 'My parties', 'Parties you are hosting and past memories', '#/plans', 'orange'),
+          row('pin', 'My hostel and gate', `${p.hostel.locationLabel ?? 'Pinned on map'} · lunch ${formatClock(p.hostel.mealTimes.lunch)}, dinner ${formatClock(p.hostel.mealTimes.dinner)}`, '#/hostel', 'blue'),
+          row('receipt', 'Orders', 'Past and current orders', '#/orders', 'violet'),
+          row('chart', 'Batch insights', 'How your hostel orders through the week', '#/meter', 'blue'),
+          row('utensils', 'Mess Top-Up', 'Fruit, veg, curd, nuts or protein when the mess plate is missing them', '#/topup', 'green')),
 
-        card('Notifications',
+        card('Notifications', 'bell', 'orange',
           toggle('Batch order alerts', p.notifications.pool, (v) => actions.updateProfile({ notifications: { ...p.notifications, pool: v } }),
             'A heads-up when a batch at your gate is filling up and delivery gets cheaper.'),
           toggle('Learn from my hostel\'s orders', p.poolPrefs.patterns, (v) => actions.updateProfile({ poolPrefs: { ...p.poolPrefs, patterns: v } }),
@@ -55,7 +60,7 @@ export function renderProfile(ctx) {
           'Notification' in window && Notification.permission === 'default'
             ? h('button', { class: 'btn small', onclick: () => Notification.requestPermission().then(ctx.rerender) }, 'Allow phone notifications') : null),
 
-        card('Next exam',
+        card('Next exam', 'cap', 'violet',
           field('Name', h('input', { type: 'text', value: p.exams[0].name, onchange: (e) => actions.updateProfile({ exams: [{ ...p.exams[0], name: e.target.value || 'Exam' }] }) })),
           h('div', { class: 'two' },
             field('Date', h('input', { type: 'date', value: p.exams[0].date ?? '', onchange: (e) => actions.updateProfile({ exams: [{ ...p.exams[0], date: e.target.value || null }] }) })),
@@ -63,13 +68,11 @@ export function renderProfile(ctx) {
           h('p', { class: 'hint' }, 'A night kit alert appears when an exam is within 36 hours.'))),
 
       h('div', {},
-        h('details', { class: 'section fold' },
-          h('summary', {}, h('span', {}, 'Event defaults'), icon('chevronDown', 18)),
-          h('p', { class: 'hint' }, 'These apply to every new event. You can still change them for one event.'),
+        fold('Party defaults', 'users', 'orange',
+          h('p', { class: 'hint' }, 'You answer the main ones (friends, who pays, where) when you start a party. These are the starting values, and "Use these choices for my next parties" updates them.'),
           SETTING_META.map((meta) => settingRow(meta, p.eventDefaults[meta.key], (v) => actions.updateEventDefaults({ [meta.key]: v })))),
 
-        h('details', { class: 'section fold' },
-          h('summary', {}, h('span', {}, 'Prototype tools'), icon('chevronDown', 18)),
+        fold('Prototype tools', 'bolt', 'grey',
           h('div', { class: 'clock-now' }, ctx.now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
             isShifted() ? h('span', { class: 'chip' }, 'demo time') : null),
           h('div', { class: 'row-gap' },
@@ -84,8 +87,7 @@ export function renderProfile(ctx) {
             h('button', { class: 'btn small', onclick: actions.resetEvents }, 'Clear events and pools'),
             h('button', { class: 'btn small danger', onclick: () => { store.reset(); resetClock(); } }, 'Reset everything'))),
 
-        h('details', { class: 'section fold' },
-          h('summary', {}, h('span', {}, 'Mess Top-Up settings'), icon('chevronDown', 18)),
+        fold('Mess Top-Up settings', 'utensils', 'green',
           field('Daily protein target (g)', h('input', { type: 'number', min: 30, max: 200, value: p.dailyProteinTarget,
             onchange: (e) => actions.updateProfile({ dailyProteinTarget: Math.max(30, Number(e.target.value) || 60) }) })),
           toggle('Veg only', p.vegOnly, (v) => actions.updateProfile({ vegOnly: v })),
@@ -95,8 +97,7 @@ export function renderProfile(ctx) {
           toggle('Mess top-up nudges', p.notifications.topup, (v) => actions.updateProfile({ notifications: { ...p.notifications, topup: v } })),
           toggle('Curfew alerts', p.notifications.curfew, (v) => actions.updateProfile({ notifications: { ...p.notifications, curfew: v } }))),
 
-        h('details', { class: 'section fold' },
-          h('summary', {}, h('span', {}, `What ${BRAND.name} has learned`), icon('chevronDown', 18)),
+        fold(`What ${BRAND.name} has learned`, 'sparkle', 'violet',
           h('p', { class: 'hint' }, 'From your answers to top-up questions. Groups you usually take are asked about first; ones you keep skipping are asked less.'),
           GROUP_IDS.map((id) => {
             const { yes = 0, no = 0 } = p.topupHistory?.[id] ?? {};

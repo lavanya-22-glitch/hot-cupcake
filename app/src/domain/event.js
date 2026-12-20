@@ -54,7 +54,7 @@ export const defaultTitle = (occasionId, hostName) => {
   return `${hostName}'s ${o.label.toLowerCase()} treat`;
 };
 
-export function newEvent({ id, occasion, title, host, cohosts = [], startDate, days, preference = 'dinner', settings, nowIso }) {
+export function newEvent({ id, occasion, title, host, cohosts = [], startDate, days, preference = 'dinner', settings, nowIso, placeOptions = [] }) {
   return {
     id, occasion, title,
     hostId: host.id, hostName: host.name, cohosts,
@@ -65,8 +65,10 @@ export function newEvent({ id, occasion, title, host, cohosts = [], startDate, d
     status: 'collecting',
     createdAt: nowIso,
     replies: {}, shortlist: [], slot: null, format: null, place: null,
-    // Order-in options the host can change at any time.
-    cover: { mode: 'own', cap: 250 },
+    // Places the host shortlisted for friends to vote on (optional). Votes live on each reply.
+    placeOptions,
+    // Order-in options the host can change at any time. A treat covers friends' food; a split does not.
+    cover: { mode: settings.payMode === 'everyone' ? 'own' : 'all', cap: 250 },
     delivery: 'batch',   // 'batch' = cheaper shared trip at the event time, 'now' = order straight away
     orderBy: 'phones',   // 'phones' = each friend orders, 'common' = host orders for everyone
     confirmations: {}, booking: null,
@@ -93,7 +95,7 @@ export function formatFor(ev, slot = ev.slot) {
 }
 
 export function formatReason(ev, slot = ev.slot) {
-  if (ev.settings.format !== 'auto') return 'Chosen in the event settings.';
+  if (ev.settings.format !== 'auto') return ev.settings.format === 'dineout' ? 'Dine out, as you chose when starting the party.' : 'Order in to the gate, as you chose when starting the party.';
   if (!slot) return '';
   return slot.windowHours >= 3
     ? `Everyone is free for about ${slot.windowHours} hours, long enough to go out.`
@@ -158,3 +160,25 @@ export function sharesFor(ev, total, confirmedGuestIds = []) {
 }
 
 export const newEventId = () => Math.random().toString(36).slice(2, 7);
+
+// Who pays, asked when the event is made. Shown to friends from the first screen so nobody is surprised.
+export const PAY_CHOICES = [
+  ['one', 'I\'m treating', 'You pay the whole bill.'],
+  ['cohosts_equal', 'Split with co-hosts', 'You and any co-hosts share the bill. Guests pay nothing.'],
+  ['everyone', 'Everyone pays their share', 'The bill is split equally between everyone who comes.'],
+];
+export function payText(ev) {
+  const mode = ev.pay?.mode ?? ev.settings.payMode;
+  const hosts = hostNames(ev);
+  if (mode === 'everyone') return 'Everyone splits the bill equally';
+  if (mode === 'one') return `${ev.hostName} is treating`;
+  return hosts.length > 1 ? `${hosts.join(' and ')} split the bill` : `${ev.hostName} is paying (co-hosts can join and split it)`;
+}
+
+// Friends' votes on the host's shortlist, most votes first.
+export function voteTally(ev) {
+  const opts = ev.placeOptions ?? [];
+  const votes = Object.fromEntries(opts.map((o) => [o.id, []]));
+  for (const r of repliesOf(ev)) for (const id of r.votes ?? []) votes[id]?.push(r.name);
+  return opts.map((o) => ({ ...o, voters: votes[o.id] })).sort((a, b) => b.voters.length - a.voters.length);
+}

@@ -1,5 +1,5 @@
-// Home: location, search, the three things this app adds (plans, batch orders,
-// exam-night kit, mess top-up), category circles, today's gate drops and the restaurant feed.
+// Home: location, search, the two things this app adds (parties, then mess top-up), a one-line
+// hint about the next gate batch, category circles and the restaurant feed.
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
 import { photoEl } from '../../data/images.js';
@@ -54,7 +54,6 @@ export function renderHome(ctx) {
     return { d, spec, count, phase: poolPhase(pool, nowMin), mine: pool.members.some((m) => m.id === ctx.me.id) };
   });
   const nextDrop = drops.find((x) => x.phase === 'open');
-  const eveningDrop = [...drops].reverse().find((x) => x.d.dropMin >= 18 * 60) ?? nextDrop;
 
   // Mess top-up: the next mess meal today and the food group it is missing.
   const nextMeal = Object.entries(hostel.mealTimes)
@@ -90,38 +89,30 @@ export function renderHome(ctx) {
         h('div', { class: 'loc-sub' }, `${hostel.institute ?? hostel.locationLabel ?? 'Pinned on map'}${hostel.curfew ? ` · gate closes ${formatClock(hostel.curfew)}` : ''}`)),
       h('a', { class: 'avatar', href: '#/profile', 'aria-label': 'Profile' }, state.profile.name[0])),
     h('div', { class: 'hero-campus' }, icon('cap', 14), hostel.institute ?? 'Your campus'),
-    h('h1', { class: 'hero-title' }, 'Order food. Plan together. Pay less at the gate.'),
+    h('h1', { class: 'hero-title' }, 'Plan together. Eat better. Pay less at the gate.'),
     h('div', { class: 'home-search-wrap' },
       h('form', { class: 'search', onsubmit: (e) => { e.preventDefault(); ctx.search(e.target.q.value); } },
         icon('search', 18, 's-ic'),
         h('input', { name: 'q', placeholder: 'Search for biryani, pizza, dosa', value: ctx.query ?? '', 'aria-label': 'Search' }),
         ctx.query ? h('button', { type: 'button', class: 'search-clear', 'aria-label': 'Clear search', onclick: () => ctx.search('') }, icon('x', 18)) : null))),
 
-    ctx.query ? null : h('div', { class: 'features', role: 'list' },
-      featureCard({ photo: 'friendsDinner', tag: 'Plans', tagIcon: 'users', title: 'Plan a get-together',
-        body: 'One link. Friends tap when they are free, and we find the best time and place.', cta: 'Start a plan', route: 'plans/new' }),
-      featureCard({ photo: 'delivery', tag: 'Batch orders', tagIcon: 'drop',
-        title: nextDrop ? `Delivery at ₹${feeFor(nextDrop.count + 1)} to your gate` : 'Shared delivery to your gate',
-        body: 'Orders to the same gate ride together. Your fee can only go down.', cta: 'See batches', route: 'pools' }),
-      featureCard({ photo: 'lecture', tag: 'Exam week', tagIcon: 'moon', title: 'Night kit before the gates close',
-        body: 'Noodles, chai and snacks, delivered before the gates close.',
-        cta: 'See the kit', route: eveningDrop ? `pool/${eveningDrop.spec.id}/join/kit` : 'pools' }),
+    // Order of importance: parties first, then the mess top-up. Batching is a hint, not a block.
+    ctx.query ? null : h('div', { class: 'features two', role: 'list' },
+      featureCard({ photo: 'friendsDinner', tag: 'Parties', tagIcon: 'users', title: 'Plan a party with friends',
+        body: 'One link. Friends tap when they are free and vote on the place. We find the time and split the bill.', cta: 'Start a party', route: 'plans/new' }),
       featureCard({ photo: 'saladBowl', tag: 'Mess Top-Up', tagIcon: 'utensils', ...topupCard })),
+
+    ctx.query || !nextDrop ? null : h('a', { class: 'batch-hint', href: `#/pool/${nextDrop.spec.id}` },
+      h('span', { class: 'batch-hint-ic' }, icon('drop', 16)),
+      h('span', { class: 'batch-hint-text' },
+        h('b', {}, `₹${feeFor(nextDrop.count + (nextDrop.mine ? 0 : 1))} delivery`), h('s', {}, '₹35'),
+        ` on the ${formatClock(nextDrop.d.dropMin)} gate batch · ${nextDrop.count} in · order by ${formatClock(cutoffOf(nextDrop.d.dropMin))}`),
+      h('span', { class: 'batch-hint-more' }, 'Batches', icon('chevronRight', 14))),
 
     ctx.query ? null : h('section', {},
       secHead('What\'s on your mind?'),
       h('div', { class: 'cats' }, CATS.map((c) => h('button', { class: `cat ${ctx.query === c.q ? 'active' : ''}`, onclick: () => ctx.search(c.q) },
         h('span', { class: 'cat-img' }, photoEl(c.photo, { w: 300 })), h('span', {}, c.label))))),
-
-    ctx.query ? null : h('section', {},
-      secHead('Batch orders today', { route: 'pools', label: 'See all' }),
-      h('div', { class: 'drops' }, drops.map(({ d, spec, count, phase, mine }) => h('a', { class: `drop-card ${phase === 'closed' ? 'off' : ''}`, href: `#/pool/${spec.id}` },
-        h('div', { class: 'drop-time' }, formatClock(d.dropMin)),
-        h('div', { class: 'drop-label' }, `${d.label} batch · ${GATE.name}`),
-        h('div', { class: 'drop-fee' }, h('b', {}, `₹${feeFor(count + (mine ? 0 : 1))}`), h('s', {}, '₹35'), h('span', { class: 'muted' }, 'delivery')),
-        h('div', { class: 'drop-bar' }, h('i', { style: { width: `${Math.min(100, (count / (POOL.MIN_SIZE * 2)) * 100)}%` } })),
-        h('div', { class: 'drop-meta' }, h('span', { class: 'drop-who' }, avatarStack(count, { max: 3, size: 22, you: mine }), `${count} in`),
-          h('span', {}, phase === 'open' ? `Order by ${formatClock(cutoffOf(d.dropMin))}` : mine ? 'You are in' : 'Closed')))))),
 
     ctx.query ? null : h('section', {},
       secHead('Top picks near campus'),

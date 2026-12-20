@@ -192,7 +192,9 @@ function render() {
     cartBar,
     search: (q) => { query = q; cache.restaurants = undefined; loadRestaurants(); render(); },
     loadRestaurant: (id) => {
-      catalog.getRestaurant(id).then((r) => { cache.restaurant[id] = r; render(); });
+      if (menuLoading.has(id)) return; // one request per menu, however often the screen redraws
+      menuLoading.add(id);
+      catalog.getRestaurant(id).then((r) => { cache.restaurant[id] = r; }).finally(() => { menuLoading.delete(id); render(); });
     },
   };
 
@@ -214,6 +216,7 @@ function render() {
   renderDock();
 }
 
+const menuLoading = new Set();
 function loadRestaurants() {
   catalog.listRestaurants({ query }).then((list) => { cache.restaurants = list; render(); });
 }

@@ -1,18 +1,19 @@
-// Plans tab: your events, and the quick-create form. Creating needs one tap with
-// the defaults; everything else sits under "More options" as toggles.
+// Plans tab: your events, and the create form. The host answers who, who pays, when and where
+// on the page; the rest sits under "More settings" with defaults.
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
-import { photoEl } from '../../data/images.js';
+import { photoEl, photo } from '../../data/images.js';
+import { PLACES } from '../../data/dineout.js';
 import { topBar, optChip, settingRow } from '../components.js';
 import { actions } from '../../state.js';
 import { navigate } from '../../core/router.js';
 import {
-  OCCASIONS, SETTING_META, newEvent, newEventId, defaultTitle, occasionById, STATUS_LABELS, hostIds,
+  OCCASIONS, SETTING_META, PAY_CHOICES, newEvent, newEventId, defaultTitle, occasionById, STATUS_LABELS, hostIds,
 } from '../../domain/event.js';
 import { isoDate, slotLabel } from '../../domain/slots.js';
 import * as friction from '../../services/friction.js';
 
-const fresh = () => ({ occasion: 'birthday', days: 7, meal: 'dinner', title: '', more: false, overrides: {}, creating: false });
+const fresh = () => ({ occasion: 'birthday', days: 7, meal: 'dinner', title: '', overrides: {}, creating: false, guests: null, payMode: null, format: null, places: [], saveDefaults: false });
 let form = fresh();
 
 export function eventCard(ev) {
@@ -41,7 +42,7 @@ export function renderPlans(ctx) {
       photoEl('friendsDinner', { w: 1200 }),
       h('h2', {}, 'Getting everyone together, minus the group chat'),
       h('p', {}, 'Share one link. Friends tap when they are free. We find the best time and place, and split the bill.'),
-      h('div', {}, h('button', { class: 'btn light', onclick: () => navigate('plans/new') }, icon('plus', 16), 'New event'))),
+      h('div', {}, h('button', { class: 'btn light', onclick: () => navigate('plans/new') }, icon('plus', 16), 'Start a party'))),
     mine.length === 0 ? h('div', { class: 'plans-wrap' },
       h('div', { class: 'steps3' },
         h('div', {}, h('b', {}, '1. Share'), 'Post the link in your group. No login for friends.'),
@@ -51,14 +52,38 @@ export function renderPlans(ctx) {
     past.length ? h('div', { class: 'plans-wrap' }, h('h2', { class: 'section-title', style: { marginTop: '24px' } }, 'Memories'), h('div', { class: 'events-grid' }, past.map(eventCard))) : null);
 }
 
+// The questions every host should answer sit on the page; the rest fold away with defaults.
+const UP_FRONT = new Set(['expectedGuests', 'payMode', 'format']);
+const MAX_OPTIONS = 4;
+
+function placeChoices(ctx, format) {
+  if (format === 'orderin') {
+    return (ctx.cache.restaurants ?? []).slice(0, 8).map((r) => ({
+      id: r.id, kind: 'delivery', name: r.name, cuisine: r.cuisine, imageUrl: r.imageUrl ?? (r.image ? photo(r.image, 400) : null),
+      meta: `${r.rating ? `★ ${r.rating.toFixed(1)} · ` : ''}${r.eta} min to the gate`,
+    }));
+  }
+  return PLACES.map((p) => ({
+    id: p.id, kind: 'dineout', name: p.name, cuisine: p.cuisine, imageUrl: p.imageUrl,
+    meta: `★ ${p.rating} · ₹${p.costForTwo} for two · ${p.travelMin} min away`,
+  }));
+}
+
 function renderNew(ctx) {
   friction.start('create');
   const defaults = ctx.state.profile.eventDefaults;
-  const settings = { ...defaults, ...form.overrides };
+  if (form.guests == null) form.guests = defaults.expectedGuests;
+  if (form.payMode == null) form.payMode = PAY_CHOICES.some(([v]) => v === defaults.payMode) ? defaults.payMode : 'cohosts_equal';
+  if (form.format == null) form.format = defaults.format;
+  const settings = { ...defaults, ...form.overrides, expectedGuests: form.guests, payMode: form.payMode, format: form.format };
+  const choices = placeChoices(ctx, form.format);
+  // Picks made for one format do not carry over to the other.
+  form.places = form.places.filter((id) => choices.some((c) => c.id === id));
 
   const create = () => {
     if (form.creating) return; // a double tap must not make two events
     form.creating = true;
+    if (form.saveDefaults) actions.updateEventDefaults({ ...form.overrides, expectedGuests: form.guests, payMode: form.payMode, format: form.format });
     const ev = newEvent({
       id: newEventId(),
       occasion: form.occasion,
@@ -67,7 +92,8 @@ function renderNew(ctx) {
       startDate: isoDate(ctx.now),
       days: form.days,
       preference: form.meal,
-      settings: { ...defaults, ...form.overrides },
+      settings,
+      placeOptions: choices.filter((c) => form.places.includes(c.id)),
       nowIso: ctx.now.toISOString(),
     });
     ev.metrics.create = friction.stop('create');
@@ -76,30 +102,71 @@ function renderNew(ctx) {
     navigate(`e/${ev.id}/share`);
   };
 
+  const rr = () => ctx.rerender();
   const chips = (items, current, set) => h('div', { class: 'opt-row' }, items.map(([value, label]) =>
-    optChip(label, current === value, () => { set(value); ctx.rerender(); })));
+    optChip(label, current === value, () => { set(value); rr(); })));
+  const step = (n, title, sub, ...kids) => h('section', { class: 'np-step' },
+    h('div', { class: 'np-head' }, h('span', { class: 'np-num' }, n), h('div', {}, h('h2', {}, title), sub ? h('p', {}, sub) : null)),
+    ...kids);
+  const setGuests = (v) => { form.guests = Math.min(30, Math.max(2, v)); rr(); };
+  const togglePlace = (id) => {
+    form.places = form.places.includes(id) ? form.places.filter((x) => x !== id) : form.places.length < MAX_OPTIONS ? [...form.places, id] : form.places;
+    rr();
+  };
+  const pay = PAY_CHOICES.find(([v]) => v === form.payMode);
+  const rest = SETTING_META.filter((m) => !UP_FRONT.has(m.key));
 
   return h('div', { class: 'screen new-event fade-in' },
-    topBar({ title: 'New event', back: true }),
-    h('section', { class: 'section' },
-      h('span', { class: 'q-label' }, 'What are we celebrating?'),
+    topBar({ title: 'Start a party', back: true }),
+
+    step(1, 'What are we celebrating?', null,
       h('div', { class: 'occ-grid' }, OCCASIONS.map((o) =>
-        h('button', { type: 'button', class: `occ ${form.occasion === o.id ? 'on' : ''}`, 'aria-pressed': String(form.occasion === o.id), onclick: () => { form.occasion = o.id; ctx.rerender(); } },
+        h('button', { type: 'button', class: `occ ${form.occasion === o.id ? 'on' : ''}`, 'aria-pressed': String(form.occasion === o.id), onclick: () => { form.occasion = o.id; rr(); } },
           photoEl(o.photo, { w: 400 }), h('span', {}, icon(o.icon, 16), o.label)))),
+      h('label', { class: 'field' }, h('span', {}, 'Party name'),
+        h('input', { type: 'text', value: form.title, placeholder: defaultTitle(form.occasion, ctx.me.name), oninput: (e) => { form.title = e.target.value; } }))),
+
+    step(2, 'Who is coming, and who pays?', 'Friends see this before they reply, so nobody is surprised by the bill.',
+      h('div', { class: 'np-guests' },
+        h('span', { class: 'q-label' }, 'How many friends are you inviting?'),
+        h('div', { class: 'stepper big' },
+          h('button', { type: 'button', 'aria-label': 'Fewer friends', onclick: () => setGuests(form.guests - 1) }, icon('minus', 18)),
+          h('input', { type: 'number', min: 2, max: 30, value: form.guests, 'aria-label': 'Number of friends', onchange: (e) => setGuests(Number(e.target.value) || 2) }),
+          h('button', { type: 'button', 'aria-label': 'More friends', onclick: () => setGuests(form.guests + 1) }, icon('plus', 18)))),
+      h('p', { class: 'hint' }, 'Used to tell you when most people have replied, and to find a table big enough.'),
+      h('span', { class: 'q-label' }, 'Who pays?'),
+      h('div', { class: 'np-pay' }, PAY_CHOICES.map(([v, label, sub]) =>
+        h('button', { type: 'button', class: `np-pay-opt ${form.payMode === v ? 'on' : ''}`, 'aria-pressed': String(form.payMode === v), onclick: () => { form.payMode = v; rr(); } },
+          h('b', {}, label), h('small', {}, sub)))),
+      ),
+
+    step(3, 'When?', 'Friends tap the times they are free inside this range.',
       h('span', { class: 'q-label' }, 'Which days could work?'),
       chips([[3, 'Next 3 days'], [7, 'Next 7 days'], [10, 'Next 10 days']], form.days, (v) => { form.days = v; }),
       h('span', { class: 'q-label' }, 'Lunch or dinner?'),
-      chips([['dinner', 'Dinner'], ['lunch', 'Lunch'], ['any', 'Any time']], form.meal, (v) => { form.meal = v; }),
-      h('button', { class: 'btn block', onclick: () => { form.more = !form.more; ctx.rerender(); }, 'aria-expanded': String(form.more) },
-        form.more ? 'Hide options' : 'More options (all have defaults)', icon(form.more ? 'chevronDown' : 'chevronRight', 16))),
+      chips([['dinner', 'Dinner'], ['lunch', 'Lunch'], ['any', 'Any time']], form.meal, (v) => { form.meal = v; })),
 
-    form.more ? h('section', { class: 'section' },
-      h('label', { class: 'field' }, h('span', {}, 'Event name'),
-        h('input', { type: 'text', value: form.title, placeholder: defaultTitle(form.occasion, ctx.me.name), oninput: (e) => { form.title = e.target.value; } })),
-      h('p', { class: 'hint' }, 'Co-hosts: after you create the event, invite them with a link or QR. They tap accept and share the bill.'),
-      SETTING_META.map((meta) => settingRow(meta, settings[meta.key], (v) => { form.overrides[meta.key] = v; })),
-    ) : null,
+    step(4, 'Where?', 'Optional. Shortlist a few places and friends vote while they reply.',
+      chips([['auto', 'Decide for me'], ['dineout', 'Dine out'], ['orderin', 'Order in to the gate']], form.format, (v) => { form.format = v; }),
+      h('p', { class: 'hint' }, form.format === 'auto' ? 'We go out if everyone has 3 free hours, otherwise we order in. You can shortlist dine-out places now.'
+        : form.format === 'orderin' ? 'Restaurants that deliver to your hostel, live from Swiggy.' : 'Places with a table booking near campus (sample Dineout data).'),
+      choices.length ? h('div', { class: 'np-places' }, choices.map((c) => {
+        const on = form.places.includes(c.id);
+        return h('button', { type: 'button', class: `np-place ${on ? 'on' : ''}`, 'aria-pressed': String(on), disabled: !on && form.places.length >= MAX_OPTIONS, onclick: () => togglePlace(c.id) },
+          h('span', { class: 'np-place-img' }, c.imageUrl ? h('img', { src: c.imageUrl, alt: '', loading: 'lazy', onerror: (e) => e.target.remove() }) : null),
+          h('span', { class: 'np-place-body' }, h('b', {}, c.name), h('small', {}, c.cuisine), h('small', { class: 'muted' }, c.meta)),
+          h('span', { class: 'np-check' }, on ? icon('check', 14) : null));
+      })) : h('p', { class: 'hint' }, 'Loading restaurants...'),
+      h('p', { class: 'hint' }, form.places.length ? `${form.places.length} of up to ${MAX_OPTIONS} picked. Friends can vote for more than one.` : 'Skip this and we suggest a place once the time is set.')),
+
+    h('details', { class: 'np-more', ontoggle: (e) => { if (e.target.open) e.target.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+      h('summary', {}, h('span', {}, h('b', {}, 'More settings'), h('small', {}, 'Reply deadline, confirmations, memories. All have defaults.')), icon('chevronDown', 18)),
+      rest.map((meta) => settingRow(meta, settings[meta.key], (v) => { form.overrides[meta.key] = v; })),
+      h('p', { class: 'hint' }, 'Co-hosts: after you create the party, invite them with a link or QR. They tap accept and share the bill.')),
+
+    h('label', { class: 'np-save' }, h('input', { type: 'checkbox', checked: form.saveDefaults, onchange: (e) => { form.saveDefaults = e.target.checked; } }),
+      'Use these choices for my next parties too'),
 
     h('div', { class: 'sticky-cta' },
-      h('button', { class: 'btn primary block', onclick: create }, 'Create and get link')));
+      h('button', { class: 'btn primary block', onclick: create }, `Create and get link · ${form.guests} friends · ${pay ? pay[1] : ''}`)));
 }

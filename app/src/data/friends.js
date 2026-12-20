@@ -23,7 +23,7 @@ const FREE_ODDS = {
 };
 
 // Different branches, different timetables: each friend is free in a few windows.
-export function demoReply(friend, eventId, dates) {
+export function demoReply(friend, eventId, dates, placeOptions = []) {
   const rng = mulberry32(hashStr(friend.id + eventId));
   const cells = [];
   for (const date of dates) {
@@ -31,5 +31,8 @@ export function demoReply(friend, eventId, dates) {
     const odds = FREE_ODDS[isWeekend(date) ? 'weekend' : 'weekday'];
     for (const w of WINDOWS) if (rng() < odds[w.id]) cells.push(...windowCells(date, w));
   }
-  return { id: friend.id, name: friend.name, cells, curfew: friend.curfew, demo: true, at: new Date().toISOString() };
+  // Demo friends vote for one or two of the host's places, if there are any.
+  const votes = placeOptions.filter(() => rng() < 0.45).map((o) => o.id);
+  if (placeOptions.length && !votes.length) votes.push(placeOptions[Math.floor(rng() * placeOptions.length)].id);
+  return { id: friend.id, name: friend.name, cells, curfew: friend.curfew, votes, demo: true, at: new Date().toISOString() };
 }

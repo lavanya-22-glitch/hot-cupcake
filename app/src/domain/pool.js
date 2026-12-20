@@ -98,5 +98,5 @@ export const autoPoolId = (dateIso, dropMin) => `auto-${dateIso}-${dropMin}`;
 export const dropLabel = (dropMin) => formatClock(dropMin);
 export const mealOfDrop = (dropMin) => (dropMin < 15 * 60 ? 'lunch' : 'dinner');
 
-// The fee ladder shown on a pool card.
-export const feeLadder = () => [2, 4, 6, 8].map((n) => ({ n, fee: feeFor(n) }));
+// The fee ladder shown on a pool page: every size where the fee steps down (7+ is the ₹5 floor).
+export const feeLadder = () => [2, 3, 4, 5, 6, 7].map((n) => ({ n, fee: feeFor(n) }));

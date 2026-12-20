@@ -11,11 +11,11 @@ import * as friction from '../../services/friction.js';
 import {
   WINDOWS, windowCells, dayLabel, hoursOfDay, cellKey, hourLabel, slotLabel,
 } from '../../domain/slots.js';
-import { occasionById, hostNames, repliesOf, quorum, yesIds, hostIds, coverText, coverOf } from '../../domain/event.js';
+import { occasionById, hostNames, repliesOf, quorum, yesIds, hostIds, coverText, coverOf, payText } from '../../domain/event.js';
 import { formatClock } from '../../domain/time.js';
 import { feeFor, cutoffOf, GATE } from '../../domain/pool.js';
 
-let draft = { eventId: null, cells: new Set(), curfew: null, expanded: null };
+let draft = { eventId: null, cells: new Set(), curfew: null, expanded: null, votes: new Set() };
 
 export function renderJoinPage(ctx) {
   const ev = ctx.state.events[ctx.route.params[0]];
@@ -32,7 +32,8 @@ export function renderJoinPage(ctx) {
     h('div', { class: 'guest-top-body' },
       h('div', { class: 'eyebrow' }, icon(o.icon, 14), o.label),
       h('div', { class: 'lead' }, ev.title),
-      h('div', { class: 'meta' }, `Hosted by ${hostNames(ev).join(' and ')}`)));
+      h('div', { class: 'meta' }, `Hosted by ${hostNames(ev).join(' and ')}`),
+      h('div', { class: 'guest-pay' }, icon('receipt', 14), payText(ev))));
 
   const body = !me.name || !reply
     ? replyForm(ctx, ev)
@@ -44,7 +45,7 @@ export function renderJoinPage(ctx) {
 // ---------- step 1: name and availability ----------
 function replyForm(ctx, ev) {
   const me = ctx.me;
-  if (draft.eventId !== ev.id) { draft = { eventId: ev.id, cells: new Set(), curfew: null, expanded: null }; friction.cancel(`reply-${ev.id}`); }
+  if (draft.eventId !== ev.id) { draft = { eventId: ev.id, cells: new Set(), curfew: null, expanded: null, votes: new Set() }; friction.cancel(`reply-${ev.id}`); }
   friction.start(`reply-${ev.id}`);
 
   if (ev.settings.guestLogin && !me.loggedIn) {
@@ -77,9 +78,9 @@ function replyForm(ctx, ev) {
     if (!name) return;
     const metrics = friction.stop(`reply-${ev.id}`) ?? { taps: 0, sec: 0 };
     actions.mutateEvent(ev.id, (e) => {
-      e.replies[me.id] = { id: me.id, name, cells: [...draft.cells], curfew: draft.curfew, at: new Date().toISOString(), metrics };
+      e.replies[me.id] = { id: me.id, name, cells: [...draft.cells], curfew: draft.curfew, votes: [...draft.votes], at: new Date().toISOString(), metrics };
     });
-    draft = { eventId: null, cells: new Set(), curfew: null, expanded: null };
+    draft = { eventId: null, cells: new Set(), curfew: null, expanded: null, votes: new Set() };
   };
 
   const days = ev.dates.map((date) => {
@@ -113,6 +114,16 @@ function replyForm(ctx, ev) {
       h('div', { class: 'opt-row' },
         [[null, 'No'], ['21:00', '9 PM'], ['22:00', '10 PM'], ['23:00', '11 PM']].map(([v, l]) => optChip(l, draft.curfew === v, () => { draft.curfew = v; ctx.rerender(); }))),
       h('p', { class: 'hint' }, 'Only used to avoid plans that make you miss the gate.'),
+      ev.placeOptions?.length ? h('div', { class: 'guest-votes' },
+        h('b', { style: { display: 'block', marginTop: '14px' } }, 'Where would you like to go?'),
+        h('p', { class: 'muted' }, 'The hosts shortlisted these. Tap any you like, or skip.'),
+        ev.placeOptions.map((o) => {
+          const on = draft.votes.has(o.id);
+          return h('button', { type: 'button', class: `np-place ${on ? 'on' : ''}`, 'aria-pressed': String(on), onclick: () => { on ? draft.votes.delete(o.id) : draft.votes.add(o.id); ctx.rerender(); } },
+            h('span', { class: 'np-place-img' }, o.imageUrl ? h('img', { src: o.imageUrl, alt: '', loading: 'lazy', onerror: (e) => e.target.remove() }) : null),
+            h('span', { class: 'np-place-body' }, h('b', {}, o.name), h('small', {}, o.cuisine), h('small', { class: 'muted' }, o.meta)),
+            h('span', { class: 'np-check' }, on ? icon('check', 14) : null));
+        })) : null,
       h('button', { class: 'btn primary block', disabled: !(me.name || '').trim() || draft.cells.size === 0, onclick: submit },
         draft.cells.size === 0 ? 'Pick at least one free block' : (me.name || '').trim() ? 'Send my times' : 'Add your name first')));
 }
@@ -137,7 +148,8 @@ function afterReply(ctx, ev, reply) {
     h('div', { class: 'big', style: { fontWeight: 800, fontSize: '18px' } }, ev.slot ? slotLabel(ev.slot) : ''),
     ev.place ? h('div', {}, `${ev.place.name}, about ${ev.place.travelMin} min away`) : null,
     ev.format === 'orderin' ? h('div', {}, ev.delivery === 'now' ? `Order in to ${GATE.name}. You can order right now.` : `Order in to ${GATE.name} at ${formatClock(ev.slot.start * 60)}. Order by ${formatClock(cutoffOf(ev.slot.start * 60))}.`) : null,
-    ev.place ? h('div', { class: 'muted' }, `About ${rupees(ev.place.perHead)} each (estimate). ${hostNames(ev).join(' and ')} ${ev.settings.payMode === 'everyone' ? 'will share the bill with everyone' : hostNames(ev).length > 1 ? 'cover it' : 'covers it'}.`) : null);
+    ev.place ? h('div', { class: 'muted' }, `About ${rupees(ev.place.perHead)} each (estimate). ${payText(ev)}.`) : null,
+    ev.place ? null : h('div', { class: 'muted' }, payText(ev)));
 
   if (!inSlot) {
     return h('div', { class: 'guest-card' }, h('b', {}, 'A time was picked, and it did not fit your times'),
