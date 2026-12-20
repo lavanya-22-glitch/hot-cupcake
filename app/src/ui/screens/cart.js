@@ -111,5 +111,6 @@ export function renderCart(ctx) {
     h('div', { class: 'sticky-cta' },
       h('button', { class: 'btn primary green block', disabled: lateForCurfew, onclick: place },
         lateForCurfew ? 'Pick the batch order or another restaurant' : `Place order · ${rupees(subtotal + fee)}`)),
+    h('div', { class: 'pad' }, h('button', { class: 'btn block', onclick: () => (history.length > 1 ? history.back() : navigate('home')) }, icon('arrowLeft', 16), 'Continue shopping')),
     h('p', { class: 'hint pad' }, 'Prototype: no real order is placed.'))));
 }

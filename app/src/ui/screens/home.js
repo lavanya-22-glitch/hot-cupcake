@@ -14,10 +14,10 @@ import { isoDate } from '../../domain/slots.js';
 
 const CATS = [
   // Healthy picks first: the same plate groups the Mess Top-Up looks for.
-  { label: 'Fruit', q: 'fruit bowl', photo: 'saladBowl' },
+  { label: 'Fruit', q: 'fruit bowl', photo: 'fruitBowl' },
   { label: 'Salad', q: 'salad', photo: 'vegBowl' },
-  { label: 'Juice', q: 'fresh juice', photo: 'smoothie' },
-  { label: 'Soup', q: 'soup', photo: 'curryBowls' },
+  { label: 'Juice', q: 'fresh juice', photo: 'orangeJuice' },
+  { label: 'Soup', q: 'soup', photo: 'vegSoup' },
   { label: 'Eggs', q: 'egg', photo: 'eggToast' },
   { label: 'Paneer', q: 'paneer', photo: 'paneerPan' },
   { label: 'Biryani', q: 'biryani', photo: 'biryaniPlate' },

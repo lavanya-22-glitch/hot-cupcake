@@ -252,3 +252,13 @@ export function featureCard({ photo, tag, tagIcon, title, body, cta, route }) {
 // A small inline note box with an icon.
 export const note = (kind, text) => h('div', { class: `hint-card ${kind === 'info' ? '' : kind}` },
   icon(kind === 'ok' ? 'check' : kind === 'warn' ? 'info' : 'info', 16), h('div', {}, text));
+
+// A short "added to cart" style message at the bottom of the screen, with an optional action.
+export function snackbar(text, action) {
+  document.querySelector('.snackbar')?.remove();
+  const bar = h('div', { class: 'snackbar', role: 'status' }, h('span', {}, text),
+    action ? h('button', { onclick: () => { bar.remove(); action.onClick(); } }, action.label) : null);
+  document.body.append(bar);
+  setTimeout(() => bar.classList.add('leaving'), 3200);
+  setTimeout(() => bar.remove(), 3600);
+}

@@ -46,6 +46,14 @@ const PHOTOS = {
   berryCake: '1565958011703-44f9829ba187',
   saladBowl: '1546069901-ba9599a7e63c',
   steakFries: '1600891964092-4316c288032e',
+  // healthy top-ups (each photo shows the dish it is used for)
+  fruitBowl: '1760881592698-abbf44a47872',
+  orangeJuice: '1613478223719-2ab802602423',
+  vegSoup: '1741796105489-33ea406ac1b7',
+  sprouts: '1577110563838-e408b455c91d',
+  curd: '1571212515416-fef01fc43637',
+  dryFruits: '1543158181-1274e5362710',
+  makhana: '1710421576768-ff985fa63b60',
   // places and moments
   cafe: '1521017432531-fbd92d768814',
   cafeWindow: '1445116572660-236099ec97a0',

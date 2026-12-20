@@ -5,7 +5,7 @@
 //   #/topup/<meal>[/<grp>] what a meal is missing and the top-ups for it
 import { h, rupees } from '../dom.js';
 import { icon } from '../icons.js';
-import { topBar, groupChips, vegMark } from '../components.js';
+import { topBar, groupChips, vegMark, snackbar } from '../components.js';
 import { photo } from '../../data/images.js';
 import { actions } from '../../state.js';
 import { DAYS, DAY_LABELS, MEALS, MEAL_LABELS, formatClock, minutesOfDay, toMinutes, dayKey } from '../../domain/time.js';
@@ -22,7 +22,7 @@ import { navigate } from '../../core/router.js';
 
 const SOURCE = 'Compared with ICMR-NIN\'s "My Plate for the Day" (per day: 85 g pulses/eggs/meat, 400 g vegetables, 100 g fruit, 300 ml milk or curd, 35 g nuts & seeds). Read from dish names: good enough to spot a missing group, not a lab report.';
 // Stock photo per group, for live dishes that come without a picture.
-const GROUP_PHOTO = { protein: 'eggToast', veg: 'vegBowl', fruit: 'saladBowl', dairy: 'smoothie', nuts: 'vegBowl' };
+const GROUP_PHOTO = { protein: 'eggToast', veg: 'vegBowl', fruit: 'fruitBowl', dairy: 'curd', nuts: 'dryFruits' };
 // Which product tab is open on the overview (kept across re-renders).
 const view = { tab: 'for-you' };
 
@@ -101,16 +101,20 @@ function pickCard(item, { group, badge, onAdd }) {
 }
 
 function addTopUp(ctx, item, meal, group) {
+  // Stay on the page: say it was added, with a shortcut to the cart.
+  const before = ctx.state.cart;
+  const fresh = before.restaurantId && before.restaurantId !== item.restaurantId && before.items.length;
   if (group) actions.answerTopUp(group, true);
   actions.addToCart({ id: item.restaurantId, name: item.restaurantName, eta: item.eta }, item);
   if (meal) actions.setCartMeal(meal);
   const b = meal ? mealBatch(ctx, meal) : null;
   if (b?.open) actions.setDelivery('batch');
-  navigate('cart');
+  snackbar(fresh ? `${item.name} added. New cart from ${item.restaurantName} (one restaurant per order)` : `${item.name} added to cart`,
+    { label: 'View cart', onClick: () => navigate('cart') });
 }
 
 const liveTag = (ctx) => {
-  const live = ctx.catalog?.id === 'mcp' && !/Sample/.test(ctx.catalog.label ?? '');
+  const live = ctx.catalog?.live === true;
   return h('span', { class: `chip ${live ? 'ok' : ''}` }, live ? h('span', { class: 'tu-live-dot' }) : null, live ? 'Live from Swiggy' : 'Sample items');
 };
 
