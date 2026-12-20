@@ -283,6 +283,11 @@ class ProxyHandler(http.server.BaseHTTPRequestHandler):
         if method not in ("tools/call", "tools/list"):
             return self._json(403, {"jsonrpc": "2.0", "id": payload.get("id"),
                                     "error": {"code": -32001, "message": f"Method '{method}' is not forwarded."}})
+        if parts[1] == "im" and tool == "search_products":
+            try:
+                return self._json(200, instamart_search(payload))
+            except Exception as err:
+                return self._json(502, {"jsonrpc": "2.0", "id": payload.get("id"), "error": {"code": -32000, "message": f"Instamart search failed: {err}"}})
         try:
             self._json(200, SESSIONS[parts[1]].call(payload))
         except Exception as err:  # surface errors to the app, which falls back to sample data
@@ -292,8 +297,46 @@ class ProxyHandler(http.server.BaseHTTPRequestHandler):
         sys.stderr.write("[proxy] " + fmt % args + "\n")
 
 
-# Browsing tools only (names from Swiggy Food's live tools/list, Dec 2026).
-READ_ONLY_TOOLS = {"search_restaurants", "search_menu", "get_restaurant_menu"}
+# Browsing tools only (names from Swiggy Food's and Instamart's live tools/list, Dec 2026).
+READ_ONLY_TOOLS = {"search_restaurants", "search_menu", "get_restaurant_menu", "search_products"}
+
+# Instamart search needs a saved address id when signed in. The user allowed the
+# proxy to read their saved addresses: we keep only the ids, in memory, and never
+# send an address to the app. The default address is tried first; if Instamart has
+# nothing there (it may not serve the campus), the next saved address that it serves is used.
+_IM = {"ids": None, "chosen": None, "fallback": False}
+_IM_LOCK = threading.Lock()
+
+
+def _im_call(name: str, args: dict) -> dict:
+    res = SESSIONS["im"].call({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}})
+    return res or {}
+
+
+def instamart_search(payload: dict) -> dict:
+    args = payload.setdefault("params", {}).setdefault("arguments", {})
+    for k in ("latitude", "longitude", "addressId"):
+        args.pop(k, None)
+    with _IM_LOCK:
+        if _IM["ids"] is None:
+            sc = _im_call("get_addresses", {}).get("result", {}).get("structuredContent") or {}
+            ids = [a["id"] for a in sc.get("addresses", []) if a.get("id")]
+            default = (sc.get("resolution") or {}).get("defaultAddressId")
+            _IM["ids"] = ([default] if default in ids else []) + [i for i in ids if i != default]
+        order = [_IM["chosen"]] if _IM["chosen"] else _IM["ids"]
+        res = {}
+        for n, aid in enumerate(order):
+            if n:
+                time.sleep(1.5)  # gentle: Swiggy rate-limits bursts
+            res = SESSIONS["im"].call({**payload, "params": {**payload["params"], "arguments": {**args, "addressId": aid}}})
+            sc = (res or {}).get("result", {}).get("structuredContent") or {}
+            if sc.get("products"):
+                _IM["chosen"], _IM["fallback"] = aid, n > 0 or aid != _IM["ids"][0]
+                break
+        sc = (res or {}).get("result", {}).get("structuredContent")
+        if isinstance(sc, dict):
+            sc["addressNote"] = "other-saved-address" if _IM["fallback"] else "default-address"
+        return res
 
 
 # ------------------------------------------------------------- AI menu reader

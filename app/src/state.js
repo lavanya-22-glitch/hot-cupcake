@@ -2,6 +2,8 @@
 import { createStore } from './core/store.js';
 import { parseMessMenu } from './domain/messMenu.js';
 import { SAMPLE_MENU_TEXT } from './data/sampleMessMenu.js';
+import { EVENT_DEFAULTS } from './domain/event.js';
+import { newPool } from './domain/pool.js';
 
 const sample = parseMessMenu(SAMPLE_MENU_TEXT).week;
 
@@ -11,19 +13,27 @@ export const INITIAL_STATE = {
     // The student's own hostel: pinned on a map, curfew and mess times set by them.
     hostel: {
       id: 'my-hostel',
-      name: 'My Hostel',
+      institute: 'IIT Patna',
+      hostelKey: 'cv-raman',
+      block: 'B',
+      gate: 'Gate 1',
+      name: 'CV Raman Hostel, Block B',
       type: 'Hostel',
-      lat: 12.9716,
-      lng: 77.5946,
-      locationLabel: 'Central Bangalore',
-      curfew: '20:00',
+      lat: 25.5357,
+      lng: 84.8512,
+      locationLabel: 'IIT Patna, Bihta',
+      curfew: '22:00',
       mealTimes: { breakfast: '07:30', lunch: '12:30', snacks: '17:00', dinner: '19:30' },
     },
     dailyProteinTarget: 60,
     vegOnly: false,
     leadMinutes: 90,
     dislikes: ['Tinda', 'Lauki', 'Cabbage'],
-    notifications: { topup: true, curfew: true },
+    // Balanced mess top-up and pool nudges are on; the curfew nudge is off by default.
+    notifications: { topup: true, curfew: false, pool: true, kit: true },
+    eventDefaults: { ...EVENT_DEFAULTS },
+    poolPrefs: { hungry: true, patterns: true },
+    exams: [{ id: 'x1', name: 'Algorithms', date: null, time: '09:00' }],
     // Learned from answers to top-up questions: { fruit: { yes: 2, no: 1 }, ... }
     topupHistory: {},
   },
@@ -33,9 +43,13 @@ export const INITIAL_STATE = {
   inbox: [],
   firedNudges: {},
   slotJoins: {}, // simulated other students per slot id, for the demo
+  events: {},    // shared with other tabs: friends' replies land here
+  pools: {},     // pooled deliveries, created on first write
+  watches: {},   // batch alerts: { [poolId]: { threshold } }
+  liveOrders: [], // reasons students gave for ordering, feeds the Mess Meter
 };
 
-export const store = createStore(INITIAL_STATE, { key: 'thaali.state', version: 2 });
+export const store = createStore(INITIAL_STATE, { key: 'thaali.state', version: 3 });
 
 export const actions = {
   updateHostel(patch) {
@@ -105,5 +119,55 @@ export const actions = {
   },
   resetNudges() {
     store.update((s) => { s.firedNudges = {}; s.inbox = []; });
+  },
+
+  // ---- Events and pools ----
+  addEvent(ev) {
+    store.update((s) => { s.events[ev.id] = ev; });
+  },
+  deleteEvent(id) {
+    store.update((s) => { delete s.events[id]; delete s.pools[`evt-${id}`]; });
+  },
+  // Anyone with the invite link can become a co-host; the host can remove them again.
+  addCohost(id, person) {
+    store.update((s) => {
+      const ev = s.events[id];
+      if (!ev || ev.cohosts.some((c) => c.id === person.id) || ev.hostId === person.id) return;
+      ev.cohosts.push({ id: person.id, name: person.name });
+      delete ev.replies[person.id]; // a co-host counts as a host, not as a guest
+      ev.cohostInviteLog = [...(ev.cohostInviteLog ?? []), { id: person.id, at: new Date().toISOString() }];
+    });
+  },
+  removeCohost(id, personId) {
+    store.update((s) => { const ev = s.events[id]; if (ev) ev.cohosts = ev.cohosts.filter((c) => c.id !== personId); });
+  },
+  mutateEvent(id, fn) {
+    store.update((s) => { const ev = s.events[id]; if (ev) fn(ev, s); });
+  },
+  // Creates the pool on first write, then applies fn to it.
+  mutatePool(spec, fn) {
+    store.update((s) => {
+      s.pools[spec.id] ??= newPool(spec);
+      fn(s.pools[spec.id], s);
+    });
+  },
+  watchBatch(poolId, threshold) {
+    store.update((s) => {
+      s.watches ??= {};
+      s.watches[poolId] = { threshold };
+      for (const k of Object.keys(s.firedNudges)) if (k.startsWith(`watch:${poolId}:`)) delete s.firedNudges[k];
+    });
+  },
+  unwatchBatch(poolId) {
+    store.update((s) => { if (s.watches) delete s.watches[poolId]; });
+  },
+  logOrderReason(entry) {
+    store.update((s) => { s.liveOrders.push(entry); });
+  },
+  updateEventDefaults(patch) {
+    store.update((s) => { Object.assign(s.profile.eventDefaults, patch); });
+  },
+  resetEvents() {
+    store.update((s) => { s.events = {}; s.pools = {}; s.liveOrders = []; });
   },
 };

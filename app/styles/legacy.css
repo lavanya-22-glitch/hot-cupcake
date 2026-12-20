@@ -1,0 +1,87 @@
+/* Earlier Mess Top-Up screens (parked) and hostel setup. Uses the shared tokens. */
+/* Top-Up hub */
+.day-summary { margin: 12px 16px 0; padding: 16px; border-radius: var(--radius); background: var(--brand-strong); color: #fff; }
+.day-summary .eyebrow { color: #ffe0cc; }
+.day-summary-num { font-size: 30px; font-weight: 800; margin: 4px 0 10px; }
+.day-summary-num span { font-size: 14px; font-weight: 500; }
+.day-summary .meter { background: rgb(255 255 255 / .2); }
+.meal-row { display: block; width: 100%; text-align: left; padding: 12px; margin-bottom: 8px; border: 1px solid var(--line); border-left-width: 5px; border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; }
+.meal-row.level-ok { border-left-color: var(--ok-ink); }
+.meal-row.level-medium { border-left-color: var(--accent); }
+.meal-row.level-high { border-left-color: var(--danger); }
+.meal-row-head { display: flex; gap: 8px; align-items: center; }
+.meal-row-head .chip { margin-left: auto; }
+.meal-row-items { margin: 4px 0; }
+.meal-row-foot { font-size: 12px; color: var(--ink-2); }
+.nudge-plan { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.nudge-plan .muted { margin-left: auto; }
+.nudge-time { font-weight: 700; min-width: 70px; }
+.week-grid { display: grid; gap: 4px; font-size: 13px; }
+.wg-row { display: grid; grid-template-columns: 44px repeat(3, 1fr); gap: 4px; align-items: center; }
+.wg-head span { font-size: 11px; font-weight: 700; color: var(--ink-2); text-align: center; }
+.wg-row.is-today .wg-day { color: var(--brand); }
+.wg-day { font-weight: 700; }
+.wg-cell { text-align: center; padding: 7px 0; border-radius: 8px; font-weight: 700; background: var(--surface-2); }
+.wg-cell.level-ok { background: var(--brand-soft); color: var(--brand-strong); }
+.wg-cell.level-medium { background: var(--accent-soft); color: #92400e; }
+.wg-cell.level-high { background: var(--danger-soft); color: #991b1b; }
+.meal-hero { margin: 12px 16px 0; padding: 16px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.meal-hero-items { font-weight: 800; font-size: 17px; margin: 6px 0 12px; }
+.meal-hero-foot { display: flex; justify-content: space-between; margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.breakdown-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 14px; }
+.pick { display: flex; gap: 12px; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.pick:last-child { border-bottom: 0; }
+.menu-input { display: block; width: calc(100% - 32px); margin: 0 16px; padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.topup-upload > .hint { margin: 12px 16px; }
+.parse-out { margin: 0 16px; }
+.parse-out .ok-box, .parse-out .alert { margin: 8px 0; }
+.warnings { margin: 8px 0 12px; font-size: 13px; }
+/* My hostel: map pin, curfew, mess timings */
+.loc-row { color: inherit; }
+.loc-name { font-weight: 800; font-size: 18px; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.loc-caret { font-size: 12px; color: var(--ink-2); }
+.map { height: 260px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--page); position: relative; z-index: 0; }
+.map-loading { height: 100%; display: grid; place-items: center; text-align: center; padding: 16px; color: var(--ink-2); font-size: 13px; }
+.coords { display: flex; gap: 10px; margin-top: 6px; }
+.coords label { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.coords input { padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); }
+.meal-times { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.field input[type=time] { font-weight: 600; }
+.hostel-summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: inherit; }
+.hostel-summary strong { font-size: 16px; }
+.hostel-summary .muted { font-size: 13px; }
+
+/* Mess menu upload: drop zone */
+.upload-block { margin: 12px 16px 0; }
+.drop-zone { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 22px 16px; border: 2px dashed #f4b38c; border-radius: 18px; background: var(--brand-soft); cursor: pointer; transition: background .15s, border-color .15s; }
+.drop-zone:hover, .drop-zone.over { border-color: var(--brand); background: #ffe2cc; }
+.drop-zone:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.drop-zone.busy { opacity: .7; pointer-events: none; }
+.drop-icon { font-size: 28px; color: var(--brand); line-height: 1; }
+.drop-zone .muted { font-size: 13px; }
+.ai-toggle { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.ai-toggle input { accent-color: var(--brand); margin-top: 2px; }
+.drop-status { font-size: 13px; font-weight: 600; color: var(--brand-strong); margin: 8px 0 0; min-height: 1em; }
+.or-divider { display: flex; align-items: center; gap: 10px; margin: 18px 16px 0; color: var(--ink-3); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.or-divider::before, .or-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.topup-upload .hint { margin: 8px 16px; }
+
+.meter { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.meter-fill { height: 100%; background: var(--ok); border-radius: 99px; }
+.chip.protein { background: var(--brand-soft); border-color: transparent; color: var(--brand-strong); }
+.chip.protein.est::before { content: "~"; }
+.chip.topup { background: var(--accent-soft); border-color: transparent; color: var(--ink); }
+.nudge-plan.curfew .nudge-time { background: var(--accent-soft); }
+.nudge-plan.topup .nudge-time { background: var(--brand-soft); }
+.nudge-plan .nudge-time { background: var(--surface-2); border-radius: 8px; padding: 4px 8px; font-size: 13px; text-align: center; }
+.meal-row { border-radius: 14px; padding: 14px; position: relative; padding-left: 18px; }
+.meal-row::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: var(--ok); }
+.meal-row.level-medium::before { background: var(--accent); }
+.meal-row.level-high::before { background: var(--danger); }
+.meal-row.level-none::before { background: var(--line); }
+.day-summary, .meal-hero { border-radius: 22px; padding: 20px; }
+.day-summary { background: var(--brand-grad); }
+.menu-input { border-radius: 14px; background: var(--surface); border-color: var(--line); }
+.wg-cell { border-radius: 10px; padding: 9px 0; }
+.protein-total { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--brand-soft); color: var(--brand-strong); font-weight: 600; }
+.drop-zone { background: var(--brand-soft); }

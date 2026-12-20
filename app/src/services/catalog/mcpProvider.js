@@ -67,6 +67,25 @@ export function mapDish(i) {
   };
 }
 
+// Instamart products. Field names vary a little between Swiggy responses, so read the
+// common ones. A product has variants (pack sizes); the first in-stock one is used.
+const first = (...xs) => xs.find((x) => x !== undefined && x !== null && x !== '');
+export function mapProduct(p) {
+  const v = (p.variants ?? []).find((x) => x.inStock !== false && x.isInStock !== false) ?? p.variants?.[0] ?? p;
+  const price = parseRupees(first(v.offerPrice, v.price?.offerPrice, v.price?.sellingPrice, v.sellingPrice, v.price, p.price));
+  const pack = first(v.quantity, v.quantityDescription, v.weight, v.packSize, '');
+  const img = first(v.imageUrl, v.images?.[0], p.imageUrl, p.images?.[0], null);
+  return {
+    id: `im-${first(v.spinId, v.id, v.variantId, p.productId, p.id)}`,
+    name: clean(first(p.displayName, p.name, v.displayName, v.name, 'Item')) + (pack ? ` · ${pack}` : ''),
+    price,
+    mrp: parseRupees(first(v.mrp, v.price?.mrp, p.mrp)) || null,
+    veg: !/egg|chicken|meat|fish/i.test(first(p.displayName, p.name, '')),
+    imageUrl: typeof img === 'string' && img.startsWith('http') ? img : null,
+    inStock: first(v.inStock, v.isInStock, p.inStock, true) !== false,
+  };
+}
+
 export function createMcpProvider({ endpoint, location, getLocation = () => location, topUpQueries }) {
   // Read the pin on every call, so moving the hostel pin moves the search.
   const geoOf = () => { const l = getLocation(); return { latitude: l.lat, longitude: l.lng }; };
@@ -96,6 +115,23 @@ export function createMcpProvider({ endpoint, location, getLocation = () => loca
         .map((d) => ({ ...d, topup: isTopUpCandidate(d) }));
       if (!restaurantCache.has(id) && menu[0]) base.name = menu[0].restaurantName;
       return { ...base, menu };
+    },
+
+    // Exam-night kit from Instamart: a few late-night staples, top three of each.
+    // The proxy adds the saved address; the browser never sees it.
+    async listNightKit(queries = ['instant noodles', 'coffee', 'biscuits', 'namkeen']) {
+      const imEndpoint = endpoint.replace(/\/food$/, '/im');
+      const menu = [];
+      let note = null;
+      for (const q of queries) { // one at a time: Swiggy rate-limits bursts
+        try {
+          const data = await callTool(imEndpoint, 'search_products', { query: q });
+          note = data.addressNote ?? note;
+          menu.push(...(data.products ?? []).map(mapProduct).filter((p) => p.inStock && p.price > 0).slice(0, 3));
+        } catch (err) { console.warn('[instamart]', q, err.message); }
+      }
+      const seen = new Set();
+      return { menu: menu.filter((m) => !seen.has(m.id) && seen.add(m.id)), note };
     },
 
     // Live top-ups: search Swiggy near campus for small portions that fill

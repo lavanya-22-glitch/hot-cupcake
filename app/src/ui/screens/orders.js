@@ -20,17 +20,17 @@ function stepFor(order, now) {
 export function renderOrders(ctx) {
   const { orders } = ctx.state;
   if (!orders.length) {
-    return h('div', { class: 'screen' }, topBar({ title: 'Orders' }),
-      emptyState('No orders yet', 'Your top-ups and regular orders show up here.', { route: 'home', label: 'Browse food' }));
+    return h('div', { class: 'screen' }, topBar({ title: 'Orders', back: true }),
+      emptyState('No orders yet', 'Orders you place show up here, with live status.', { route: 'home', label: 'Browse food' }, 'receipt'));
   }
   return h('div', { class: 'screen orders' },
-    topBar({ title: 'Orders' }),
+    topBar({ title: 'Orders', back: true }),
     orders.map((o) => {
       const step = stepFor(o, ctx.now);
       return section(null, h('div', { class: 'order' },
         h('div', { class: 'order-head' },
           h('strong', {}, o.restaurantName),
-          h('span', { class: `chip ${o.delivery === 'batch' ? 'topup' : ''}` }, o.delivery === 'batch' ? 'Hostel drop' : 'Standard')),
+          h('span', { class: `chip ${o.delivery === 'batch' ? 'brand' : ''}` }, o.delivery === 'batch' ? 'Batch order' : 'Standard')),
         h('div', { class: 'muted' }, o.items.map((l) => `${l.qty} × ${l.name}`).join(', ')),
         h('ol', { class: 'timeline' }, STEPS.map((s, i) => h('li', { class: i <= step ? 'done' : '' }, s))),
         h('div', { class: 'order-foot' },
