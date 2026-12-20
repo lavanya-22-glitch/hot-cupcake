@@ -100,7 +100,7 @@ function renderDock() {
 
 const locationOf = () => { const { lat, lng } = store.get().profile.hostel; return { lat, lng }; };
 const catalog = createCatalog(locationOf);
-const cache = { restaurants: undefined, restaurant: {}, topUpItems: undefined };
+const cache = { restaurants: undefined, restaurant: {}, topUpItems: undefined, nightKit: undefined };
 let query = '';
 
 function today(state, date) {
@@ -191,6 +191,12 @@ function render() {
     rerender: render,
     cartBar,
     search: (q) => { query = q; cache.restaurants = undefined; loadRestaurants(); render(); },
+    loadNightKit: () => {
+      if (cache.nightKit !== undefined || menuLoading.has('kit')) return;
+      menuLoading.add('kit');
+      (catalog.listNightKit?.() ?? Promise.resolve(null))
+        .then((kit) => { cache.nightKit = kit; }).finally(() => { menuLoading.delete('kit'); render(); });
+    },
     loadRestaurant: (id) => {
       if (menuLoading.has(id)) return; // one request per menu, however often the screen redraws
       menuLoading.add(id);

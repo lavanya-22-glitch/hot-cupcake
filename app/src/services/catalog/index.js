@@ -29,5 +29,9 @@ export function createCatalog(getLocation = () => APP_CONFIG.mcp.location) {
   catalog.listRestaurants = withFallback('listRestaurants', (v) => !v?.length && false);
   catalog.getRestaurant = withFallback('getRestaurant', (v) => !v || !v.menu?.length);
   catalog.listTopUpItems = withFallback('listTopUpItems', (v) => !v?.length);
+  // Night kit: live Instamart items, or null so the screen keeps the sample kit.
+  catalog.listNightKit = async () => {
+    try { const kit = await live.listNightKit(); return kit.menu.length ? kit : null; } catch { return null; }
+  };
   return catalog;
 }

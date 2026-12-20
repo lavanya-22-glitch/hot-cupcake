@@ -33,6 +33,12 @@ const thumb = (url, cls) => {
   if (url) { const img = h('img', { src: url, alt: '', loading: 'lazy' }); img.addEventListener('error', () => img.remove()); box.append(img); }
   return box;
 };
+// The night kit: live Instamart items when the proxy can reach them, else the sample kit.
+function nightKit(ctx) {
+  const live = ctx.cache.nightKit;
+  if (!live) return NIGHT_KIT;
+  return { ...NIGHT_KIT, name: 'Night kit · Instamart', cuisine: 'Live from Instamart', menu: live.menu, live: true, addressNote: live.note };
+}
 const phaseLabel = (p) => ({ open: 'Open', locked: 'Locked in', arrived: 'At the gate', closed: 'Closed' }[p]);
 const clockParts = (min) => { const [t, ap] = formatClock(min).split(' '); return [t, ap]; };
 
@@ -338,7 +344,7 @@ function renderJoin(ctx, spec, rid) {
     const base = ctx.cache.restaurants;
     const list = [...(base ?? [])].sort((a, b) => (votes[b.id] ?? -1) - (votes[a.id] ?? -1));
     // The Instamart night kit only makes sense on an evening batch you order for yourself.
-    const kit = spec.kind === 'auto' && spec.dropMin >= 18 * 60 ? [NIGHT_KIT] : [];
+    const kit = spec.kind === 'auto' && spec.dropMin >= 18 * 60 ? [nightKit(ctx)] : [];
     return h('div', { class: 'screen fade-in' },
       topBar({ title: joinCart.group ? 'Group order: choose a restaurant' : 'Choose a restaurant', back: true }),
       h('p', { class: 'sub pad' }, spec.instant ? 'Ordering now, delivered to the gate.' : `For the ${formatClock(spec.dropMin)} batch.`),
@@ -355,7 +361,13 @@ function renderJoin(ctx, spec, rid) {
   if (joinCart.rid !== rid) { joinCart.rid = rid; joinCart.items = {}; }
 
   // Live Swiggy restaurants come without a menu, so load it the same way the restaurant page does.
-  let r = rid === 'kit' ? NIGHT_KIT : ctx.cache.restaurant[rid];
+  if (rid === 'kit' && ctx.cache.nightKit === undefined) {
+    ctx.loadNightKit();
+    return h('div', { class: 'screen fade-in' }, topBar({ title: 'Night kit · Instamart', back: true }),
+      h('div', { class: 'pad' }, [1, 2, 3, 4].map(() => h('div', { class: 'item-line' }, h('div', { class: 'sk-line shimmer w70' })))),
+      h('p', { class: 'hint pad' }, 'Looking up Instamart...'));
+  }
+  let r = rid === 'kit' ? nightKit(ctx) : ctx.cache.restaurant[rid];
   const known = rid === 'kit' ? null : (ctx.cache.restaurants ?? RESTAURANTS).find((x) => x.id === rid);
   if (r && known && (!r.name || r.name === 'Restaurant')) r = { ...r, name: known.name };
   if (r === undefined) {
@@ -396,6 +408,12 @@ function renderJoin(ctx, spec, rid) {
 
   return h('div', { class: 'screen fade-in' },
     topBar({ title: r.name, back: true }),
+    rid === 'kit' ? h('div', { class: `hint-card ${r.live ? 'ok' : ''}`, style: { margin: '0 16px 10px' } }, icon(r.live ? 'check' : 'info', 16),
+      h('div', {}, r.live
+        ? (r.addressNote === 'other-saved-address'
+          ? 'Live Instamart items and prices. Instamart does not deliver to your college address yet, so these come from the store for another address you saved on Swiggy.'
+          : 'Live Instamart items and prices for your saved college address.')
+        : 'Sample kit: Instamart could not be reached right now.')) : null,
     needCurfew ? h('div', { class: 'hint-card', style: { margin: '0 16px' } }, icon('info', 16),
       h('div', {}, 'A late order: what time does your hostel gate close?',
         h('div', { class: 'opt-row' }, [['21:00', '9 PM'], ['22:00', '10 PM'], ['23:00', '11 PM']].map(([v, l]) => optChip(l, false, () => actions.updateHostel({ curfew: v }))),
