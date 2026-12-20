@@ -183,9 +183,10 @@ const imgBlock = (url, cls) => {
 
 export function restaurantCard(r, { warning, badge, drop } = {}) {
   const img = imgBlock(r.imageUrl, 'rcard-img');
-  img.append(h('div', { class: 'rcard-shade' }),
+  // Native append prints null as text, so drop the empty ones (live Swiggy data has no offer text).
+  img.append(...[h('div', { class: 'rcard-shade' }),
     drop ? h('span', { class: 'rcard-flag' }, icon('drop', 12), 'Batch order') : null,
-    (badge || r.offer) ? h('div', { class: 'rcard-offer' }, badge || r.offer) : null);
+    (badge || r.offer) ? h('div', { class: 'rcard-offer' }, badge || r.offer) : null].filter(Boolean));
   return h('a', { class: `rcard ${warning ? 'is-late' : ''}`, href: `#/restaurant/${r.id}` },
     img,
     h('div', { class: 'rcard-body' },

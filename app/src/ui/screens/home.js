@@ -13,6 +13,13 @@ import { poolSpec, getPool } from '../../domain/poolSpec.js';
 import { isoDate } from '../../domain/slots.js';
 
 const CATS = [
+  // Healthy picks first: the same plate groups the Mess Top-Up looks for.
+  { label: 'Fruit', q: 'fruit bowl', photo: 'saladBowl' },
+  { label: 'Salad', q: 'salad', photo: 'vegBowl' },
+  { label: 'Juice', q: 'fresh juice', photo: 'smoothie' },
+  { label: 'Soup', q: 'soup', photo: 'curryBowls' },
+  { label: 'Eggs', q: 'egg', photo: 'eggToast' },
+  { label: 'Paneer', q: 'paneer', photo: 'paneerPan' },
   { label: 'Biryani', q: 'biryani', photo: 'biryaniPlate' },
   { label: 'Pizza', q: 'pizza', photo: 'pizza3' },
   { label: 'Burgers', q: 'burger', photo: 'burger2' },
@@ -22,8 +29,6 @@ const CATS = [
   { label: 'Noodles', q: 'noodle', photo: 'ramen' },
   { label: 'Desserts', q: 'cake', photo: 'chocCake' },
   { label: 'Shakes', q: 'shake', photo: 'chocShake' },
-  { label: 'Fruit', q: 'fruit bowl', photo: 'saladBowl' },
-  { label: 'Eggs', q: 'egg', photo: 'eggToast' },
 ];
 
 const FILTERS = [
