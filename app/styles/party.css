@@ -113,3 +113,11 @@ html[data-theme="dark"] .tone-violet { --tone-soft: rgb(122 79 214 / .22); }
 .placed-steps li.done i { background: var(--ok); border-color: var(--ok); }
 @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @container app (min-width: 900px) { .placed-hero { margin-left: 0; margin-right: 0; } }
+
+/* ---------- Home headline: three gripes and a punchline ---------- */
+.hero-title.sassy { max-width: none; }
+.hero-title.sassy span { display: block; }
+.hero-title.sassy span:not(.punch) { opacity: .82; font-size: .82em; }
+.hero-title.sassy .punch { margin-top: 4px; display: inline-block; padding: 2px 12px 4px; border-radius: 12px; background: #fff; color: var(--brand); transform: rotate(-1.5deg); }
+.np-split { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.np-split .opt-row { margin-bottom: 8px; }

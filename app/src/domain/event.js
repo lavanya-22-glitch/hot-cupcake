@@ -150,6 +150,16 @@ export function amountHostsOwe(ev, pool) {
 export function sharesFor(ev, total, confirmedGuestIds = []) {
   const mode = ev.pay.mode;
   if (mode === 'one') return { [ev.hostId]: Math.round(total) };
+  // A fixed amount each (set by the host): those people pay it, the hosts cover what is left.
+  const fixed = Number(ev.settings.perHead) || 0;
+  if (fixed && (mode === 'everyone' || mode === 'cohosts_equal')) {
+    const payers = mode === 'everyone' ? confirmedGuestIds : ev.cohosts.map((c) => c.id);
+    const t = Math.max(0, Math.round(total));
+    const each = Math.min(fixed, Math.floor(t / Math.max(1, payers.length + 1)));
+    const out = Object.fromEntries(payers.map((id) => [id, each]));
+    const left = t - each * payers.length;
+    return { ...(mode === 'everyone' ? splitEqual(left, hostIds(ev)) : { [ev.hostId]: left }), ...out };
+  }
   if (mode === 'everyone') return splitEqual(total, [...hostIds(ev), ...confirmedGuestIds]);
   if (mode === 'cohosts_custom' && ev.format === 'dineout') {
     const ids = hostIds(ev);
@@ -164,14 +174,16 @@ export const newEventId = () => Math.random().toString(36).slice(2, 7);
 // Who pays, asked when the event is made. Shown to friends from the first screen so nobody is surprised.
 export const PAY_CHOICES = [
   ['one', 'I\'m treating', 'You pay the whole bill.'],
-  ['cohosts_equal', 'Split with co-hosts', 'You and any co-hosts share the bill. Guests pay nothing.'],
-  ['everyone', 'Everyone pays their share', 'The bill is split equally between everyone who comes.'],
+  ['cohosts_equal', 'Split with co-hosts', 'You and any co-hosts share the bill. Friends pay nothing.'],
+  ['everyone', 'Everyone pays their share', 'Friends chip in: an equal split, or a fixed amount each.'],
 ];
 export function payText(ev) {
   const mode = ev.pay?.mode ?? ev.settings.payMode;
   const hosts = hostNames(ev);
-  if (mode === 'everyone') return 'Everyone splits the bill equally';
+  const fixed = Number(ev.settings.perHead) || 0;
+  if (mode === 'everyone') return fixed ? `Everyone chips in up to ₹${fixed} each; ${ev.hostName} covers the rest` : 'Everyone splits the bill equally';
   if (mode === 'one') return `${ev.hostName} is treating`;
+  if (fixed) return `Co-hosts chip in up to ₹${fixed} each; ${ev.hostName} covers the rest. Guests pay nothing`;
   return hosts.length > 1 ? `${hosts.join(' and ')} split the bill` : `${ev.hostName} is paying (co-hosts can join and split it)`;
 }
 

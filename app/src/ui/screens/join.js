@@ -73,8 +73,9 @@ function replyForm(ctx, ev) {
     ctx.rerender();
   };
 
+  let typedName = me.name || ''; // the latest name typed, even before the page redraws
   const submit = () => {
-    const name = (me.name || '').trim();
+    const name = typedName.trim();
     if (!name) return;
     const metrics = friction.stop(`reply-${ev.id}`) ?? { taps: 0, sec: 0 };
     actions.mutateEvent(ev.id, (e) => {
@@ -103,10 +104,22 @@ function replyForm(ctx, ev) {
       some ? null : null);
   });
 
+  // The send button reflects the name as it is typed. Typing does not redraw the page (that would
+  // drop the keyboard focus), so the button is updated in place.
+  const sendLabel = (name) => (draft.cells.size === 0 ? 'Pick at least one free block' : name.trim() ? 'Send my times' : 'Add your name first');
+  const sendBtn = h('button', { class: 'btn primary block', disabled: !(me.name || '').trim() || draft.cells.size === 0, onclick: submit }, sendLabel(me.name || ''));
+  const onName = (e) => {
+    const name = e.target.value;
+    typedName = name;
+    updateGuest({ name });
+    sendBtn.disabled = !name.trim() || draft.cells.size === 0;
+    sendBtn.textContent = sendLabel(name);
+  };
+
   return h('div', {},
     h('div', { class: 'guest-card' },
       h('b', {}, 'Your name'),
-      h('input', { type: 'text', value: me.name ?? '', placeholder: 'So the hosts know it is you', 'aria-label': 'Your name', oninput: (e) => updateGuest({ name: e.target.value }) }),
+      h('input', { type: 'text', value: me.name ?? '', placeholder: 'So the hosts know it is you', 'aria-label': 'Your name', oninput: onName }),
       h('b', {}, 'When are you free?'),
       h('p', { class: 'muted' }, 'Tap the parts of the day you are free. One tap per block.'),
       days,
@@ -124,8 +137,7 @@ function replyForm(ctx, ev) {
             h('span', { class: 'np-place-body' }, h('b', {}, o.name), h('small', {}, o.cuisine), h('small', { class: 'muted' }, o.meta)),
             h('span', { class: 'np-check' }, on ? icon('check', 14) : null));
         })) : null,
-      h('button', { class: 'btn primary block', disabled: !(me.name || '').trim() || draft.cells.size === 0, onclick: submit },
-        draft.cells.size === 0 ? 'Pick at least one free block' : (me.name || '').trim() ? 'Send my times' : 'Add your name first')));
+      sendBtn));
 }
 
 // ---------- step 2+: after replying ----------
@@ -137,7 +149,7 @@ function afterReply(ctx, ev, reply) {
   if (['collecting', 'shortlist'].includes(ev.status)) {
     return h('div', { class: 'guest-card' },
       h('b', { class: 'q' }, 'Thanks, your times are in'),
-      h('p', { class: 'muted' }, `${repliesOf(ev).length} friends have replied. The hosts will pick the best time and you will see it here.`),
+      h('p', { class: 'muted' }, `${repliesOf(ev).length} ${repliesOf(ev).length === 1 ? 'friend has' : 'friends have'} replied. The hosts will pick the best time and you will see it here.`),
       reply.metrics ? h('p', { class: 'hint' }, `Replying took you ${reply.metrics.taps} taps and about ${reply.metrics.sec}s.`) : null,
       h('button', { class: 'btn block', onclick: () => actions.mutateEvent(ev.id, (e) => { delete e.replies[me.id]; }) }, 'Change my times'));
   }

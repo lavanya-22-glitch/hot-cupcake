@@ -13,7 +13,7 @@ import {
 import { isoDate, slotLabel, dateRange, dayLabel } from '../../domain/slots.js';
 import * as friction from '../../services/friction.js';
 
-const fresh = () => ({ occasion: 'birthday', days: 7, meal: 'dinner', title: '', overrides: {}, creating: false, from: null, to: null, guests: null, payMode: null, format: null, places: [], saveDefaults: false });
+const fresh = () => ({ occasion: 'birthday', days: 7, meal: 'dinner', title: '', overrides: {}, creating: false, from: null, to: null, guests: null, payMode: null, perHead: null, format: null, places: [], saveDefaults: false });
 let form = fresh();
 
 export function eventCard(ev) {
@@ -75,7 +75,8 @@ function renderNew(ctx) {
   if (form.guests == null) form.guests = defaults.expectedGuests;
   if (form.payMode == null) form.payMode = PAY_CHOICES.some(([v]) => v === defaults.payMode) ? defaults.payMode : 'cohosts_equal';
   if (form.format == null) form.format = defaults.format;
-  const settings = { ...defaults, ...form.overrides, expectedGuests: form.guests, payMode: form.payMode, format: form.format };
+  const splits = form.payMode === 'everyone' || form.payMode === 'cohosts_equal';
+  const settings = { ...defaults, ...form.overrides, expectedGuests: form.guests, payMode: form.payMode, format: form.format, perHead: splits ? form.perHead : null };
   const choices = placeChoices(ctx, form.format);
   // Picks made for one format do not carry over to the other.
   form.places = form.places.filter((id) => choices.some((c) => c.id === id));
@@ -149,7 +150,20 @@ function renderNew(ctx) {
       h('div', { class: 'np-pay' }, PAY_CHOICES.map(([v, label, sub]) =>
         h('button', { type: 'button', class: `np-pay-opt ${form.payMode === v ? 'on' : ''}`, 'aria-pressed': String(form.payMode === v), onclick: () => { form.payMode = v; rr(); } },
           h('b', {}, label), h('small', {}, sub)))),
-      ),
+      splits ? h('div', { class: 'np-split' },
+        h('span', { class: 'q-label' }, form.payMode === 'everyone' ? 'How much does each person pay?' : 'How much does each co-host pay?'),
+        h('div', { class: 'opt-row' },
+          optChip('Split the bill equally', form.perHead == null, () => { form.perHead = null; rr(); }),
+          optChip('A fixed amount each', form.perHead != null, () => { form.perHead = form.perHead ?? 300; rr(); })),
+        form.perHead != null ? h('div', { class: 'np-amount' },
+          h('div', { class: 'opt-row' }, [150, 250, 300, 500].map((v) => optChip(`₹${v}`, form.perHead === v, () => { form.perHead = v; rr(); }))),
+          h('label', { class: 'cap-input' }, 'Or type ₹', h('input', { type: 'number', min: 50, max: 5000, step: 10, value: form.perHead, 'aria-label': 'Amount each person pays, in rupees',
+            onchange: (e) => { form.perHead = Math.min(5000, Math.max(50, Number(e.target.value) || 50)); rr(); } }))) : null,
+        h('p', { class: 'hint' }, form.perHead == null
+          ? (form.payMode === 'everyone' ? 'The final bill is divided equally between everyone who comes, you included.' : 'You and your co-hosts share the final bill equally.')
+          : form.payMode === 'everyone'
+            ? `Each friend who comes pays up to ₹${form.perHead}. You cover whatever is left. Friends see this before they reply.`
+            : `Each co-host pays up to ₹${form.perHead}. You cover whatever is left.`)) : null),
 
     step(3, 'When?', 'Friends tap the times they are free inside this range.',
       h('span', { class: 'q-label' }, 'Which days could work?'),
