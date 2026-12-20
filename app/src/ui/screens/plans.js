@@ -10,10 +10,10 @@ import { navigate } from '../../core/router.js';
 import {
   OCCASIONS, SETTING_META, PAY_CHOICES, newEvent, newEventId, defaultTitle, occasionById, STATUS_LABELS, hostIds,
 } from '../../domain/event.js';
-import { isoDate, slotLabel } from '../../domain/slots.js';
+import { isoDate, slotLabel, dateRange, dayLabel } from '../../domain/slots.js';
 import * as friction from '../../services/friction.js';
 
-const fresh = () => ({ occasion: 'birthday', days: 7, meal: 'dinner', title: '', overrides: {}, creating: false, guests: null, payMode: null, format: null, places: [], saveDefaults: false });
+const fresh = () => ({ occasion: 'birthday', days: 7, meal: 'dinner', title: '', overrides: {}, creating: false, from: null, to: null, guests: null, payMode: null, format: null, places: [], saveDefaults: false });
 let form = fresh();
 
 export function eventCard(ev) {
@@ -80,6 +80,17 @@ function renderNew(ctx) {
   // Picks made for one format do not carry over to the other.
   form.places = form.places.filter((id) => choices.some((c) => c.id === id));
 
+  // Days friends can choose from: a preset from today, or dates the host picks (up to 14 days).
+  const today = isoDate(ctx.now);
+  const MAX_DAYS = 14;
+  const dayCount = (a, b) => Math.round((new Date(`${b}T00:00`) - new Date(`${a}T00:00`)) / 86_400_000) + 1;
+  if (form.days === 'pick') {
+    form.from = form.from && form.from >= today ? form.from : today;
+    form.to = form.to && form.to >= form.from ? form.to : form.from;
+    if (dayCount(form.from, form.to) > MAX_DAYS) form.to = dateRange(form.from, MAX_DAYS).pop();
+  }
+  const range = form.days === 'pick' ? { start: form.from, days: dayCount(form.from, form.to) } : { start: today, days: form.days };
+
   const create = () => {
     if (form.creating) return; // a double tap must not make two events
     form.creating = true;
@@ -89,8 +100,8 @@ function renderNew(ctx) {
       occasion: form.occasion,
       title: form.title.trim() || defaultTitle(form.occasion, ctx.me.name),
       host: { id: ctx.me.id, name: ctx.me.name },
-      startDate: isoDate(ctx.now),
-      days: form.days,
+      startDate: range.start,
+      days: range.days,
       preference: form.meal,
       settings,
       placeOptions: choices.filter((c) => form.places.includes(c.id)),
@@ -142,7 +153,15 @@ function renderNew(ctx) {
 
     step(3, 'When?', 'Friends tap the times they are free inside this range.',
       h('span', { class: 'q-label' }, 'Which days could work?'),
-      chips([[3, 'Next 3 days'], [7, 'Next 7 days'], [10, 'Next 10 days']], form.days, (v) => { form.days = v; }),
+      chips([[3, 'Next 3 days'], [7, 'Next 7 days'], [10, 'Next 10 days'], ['pick', 'Pick dates']], form.days, (v) => { form.days = v; }),
+      form.days === 'pick' ? h('div', { class: 'two' },
+        h('label', { class: 'field' }, h('span', {}, 'From'),
+          h('input', { type: 'date', min: today, value: form.from, onchange: (e) => { form.from = e.target.value || today; rr(); } })),
+        h('label', { class: 'field' }, h('span', {}, 'To'),
+          h('input', { type: 'date', min: form.from, max: dateRange(form.from, MAX_DAYS).pop(), value: form.to, onchange: (e) => { form.to = e.target.value || form.from; rr(); } }))) : null,
+      form.days === 'pick' ? h('p', { class: 'hint' }, range.days === 1
+        ? `Just ${dayLabel(range.start)}. Friends tap the times they are free that day.`
+        : `${dayLabel(range.start)} to ${dayLabel(form.to)}, ${range.days} days. Pick the same day twice for a single day; up to ${MAX_DAYS} days.`) : null,
       h('span', { class: 'q-label' }, 'Lunch or dinner?'),
       chips([['dinner', 'Dinner'], ['lunch', 'Lunch'], ['any', 'Any time']], form.meal, (v) => { form.meal = v; })),
 
